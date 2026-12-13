@@ -237,3 +237,19 @@ export function flickerCherub(p, t) {
   });
   p.userData.wings.forEach((w, i) => { w.rotation.z = (i ? 1 : -1) * 0.05 * Math.sin(t * 1.4); });
 }
+
+/**
+ * Chibi proportions for the map (about 2.5 heads tall, like tactics-RPG unit
+ * sprites): big head, short torso and legs. Joint groups are scaled, so poses
+ * and walk cycles still apply unchanged. Returns the new standing height.
+ */
+export function chibify(p, { head = 1.9, torso = 0.78, legs = 0.62 } = {}) {
+  const J = p.joints;
+  J.head.scale.multiplyScalar(head);
+  J.torso.scale.set(J.torso.scale.x * 1.05, J.torso.scale.y * torso, J.torso.scale.z * 1.05);
+  // Counter-scale the head so the torso squash does not flatten it.
+  J.head.scale.y /= torso;
+  for (const k of ['hipL', 'hipR']) J[k].scale.multiplyScalar(legs);
+  J.pelvis.position.y *= legs;
+  return J.pelvis.position.y;
+}

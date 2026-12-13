@@ -7,7 +7,8 @@ import { createDioramaOrbit } from './scene/orbit.js';
 import { createTiles } from './scene/tiles.js';
 import { fern, flowers, grassTufts, bush } from './scene/flora.js';
 import { sheep } from './scene/fauna.js';
-import { makeAdam, makeEve, makeSerpent, makeCherub, flickerCherub } from './scene/cast.js';
+import { makeAdam, makeEve, makeSerpent, makeCherub, flickerCherub, chibify } from './scene/cast.js';
+const CHIBI = new URLSearchParams(location.search).get('chibi') !== '0';
 import { setPose } from './scene/peopleModel.js';
 import { STAND } from './scene/poses.js';
 
@@ -31,11 +32,11 @@ function stand(obj, pos, yaw, name, headY, portrait) {
   obj.position.copy(pos); obj.rotation.y = yaw; scene.add(obj);
   cast.push({ obj, name, headY, portrait });
 }
-const adam = makeAdam(look); stand(adam.group, at(1, 1), face, '아담', 2.0, adam);
-const eve = makeEve(look); stand(eve.group, at(1, 3, -0.2, 0), face - 0.2, '하와', 2.0, eve);
+const adam = makeAdam(look); if (CHIBI) chibify(adam); stand(adam.group, at(1, 1), face, '아담', CHIBI ? 1.6 : 2.0, adam);
+const eve = makeEve(look); if (CHIBI) chibify(eve); stand(eve.group, at(1, 3, -0.2, 0), face - 0.2, '하와', CHIBI ? 1.6 : 2.0, eve);
 setPose(eve, { ...STAND, shoulderL: [-0.4, 0, -0.25], elbowL: [-1.1, 0, 0], head: [0.05, -0.15, 0] });
 const serpent = makeSerpent(look); stand(serpent, at(1, 4, 0.3, 0.1), face + 0.2, '뱀', 1.25, null);
-const cherub = makeCherub(look); stand(cherub.group, at(1, 6, 0.1, 0), face, '그룹 (케루빔)', 2.3, cherub);
+const cherub = makeCherub(look); if (CHIBI) chibify(cherub); stand(cherub.group, at(1, 6, 0.1, 0), face, '그룹 (케루빔)', CHIBI ? 1.9 : 2.3, cherub);
 flickerCherub(cherub, 0.6);
 const sh1 = sheep(look); stand(sh1, at(1, 7, 0.4, 0.2), face + 0.5, '양', 1.15, null);
 const sh2 = sheep(look, { scale: 0.72 }); sh2.position.copy(at(2, 8, 0, -0.2)); sh2.rotation.y = face - 0.4; scene.add(sh2);
