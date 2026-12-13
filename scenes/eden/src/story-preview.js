@@ -11,6 +11,8 @@ import { buildPerson, setPose } from './scene/peopleModel.js';
 import { STAND, walkPose, mixPose } from './scene/poses.js';
 import { haloPlane } from './scene/detail.js';
 import { createDialogueUI } from './ui/dialogue.js';
+import { createSpriteActor } from './scene/spriteActor.js';
+import adamSheet from '../assets/sprites/adam.png';
 import { clamp, smooth } from './config.js';
 
 /**
@@ -84,6 +86,13 @@ const S = (h) => look.mat(h);
 const adam = buildPerson({ cloth: {}, skin: S(C.skinShade), leather: S(C.leafDark), eye: S(C.eye), mouth: S(C.fruitDark), bone: S(C.wool) },
   { skin: S(C.skinShade), hair: S(C.hair), top: S(C.skinShade), bottom: S(C.leafMid), shoe: S(C.skinDark), sleeve: 'none', hairStyle: 'short' });
 scene.add(adam.group);
+// Map Adam is the pixel unit converted from the GPT turnaround (?sprite=0 shows
+// the 3D figure instead). The 3D rig still drives position, facing and the
+// portrait camera; it is hidden for the map render only.
+const USE_SPRITE = new URLSearchParams(location.search).get('sprite') !== '0';
+const adamUnit = createSpriteActor(adamSheet, { height: 1.95 });
+adamUnit.group.visible = USE_SPRITE;
+scene.add(adamUnit.group);
 const eve = buildPerson({ cloth: {}, skin: S(C.skin), leather: S(C.leafDark), eye: S(C.eye), mouth: S(C.fruitDark), bone: S(C.wool) },
   { skin: S(C.skin), hair: S(C.hairWarm), top: S(C.leafMid), bottom: S(C.leafMid), shoe: S(C.skinShade), sleeve: 'none', hairStyle: 'long' });
 scene.add(eve.group);
@@ -168,6 +177,9 @@ function poseStep(i, st, clock) {
   if (!m.moving && step.speaker?.portrait === 'adam') pose = mixPose(pose, { ...STAND, shoulderR: [-0.9, 0, 0.25], elbowR: [-0.6, 0, 0] }, smooth(st * 2));
   if (!m.moving && step.speaker === GOD) pose = mixPose(pose, { ...STAND, head: [-0.35, 0, 0] }, smooth(st * 1.5));
   setPose(adam, pose);
+  adamUnit.group.position.copy(m.pos);
+  adamUnit.yaw = yaw;
+  adamUnit.update(camera, { moving: m.moving, phase: m.dist * 3.2 });
   // Sheep: graze in place, then walk over when called.
   const starts = [P.sheepA0, P.sheepB0];
   flock.forEach((s, k) => {
@@ -209,7 +221,7 @@ CAMERA.fov = look.camera.fov;
 CAMERA.azimuth = (look.camera.azimuth * Math.PI) / 180;
 CAMERA.elevation = (look.camera.elevation * Math.PI) / 180;
 CAMERA.target.set(0, 0.3, 0);
-CAMERA.fillX = 0.9; CAMERA.fillY = 0.9;
+CAMERA.fillX = 0.9; CAMERA.fillY = 0.74;
 const FIT = [];
 for (const x of [-hx, hx]) for (const z of [-hz, hz]) for (const y of [-0.5, 0]) FIT.push(new THREE.Vector3(x, y, z));
 FIT.push(new THREE.Vector3(0.5, 4.3, -0.5), new THREE.Vector3(-3.5, 3.6, -2.6));
@@ -306,7 +318,11 @@ window.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Ente
 function resize() {
   const r = canvas.getBoundingClientRect();
   if (r.width < 2) return;
+  camera.clearViewOffset();
   fitCamera(camera, r.width / r.height, FIT);
+  // Lift the board above the dialogue window so its front edge stays visible.
+  const lift = Math.round(ui.el.dlg.getBoundingClientRect().height * 0.55);
+  camera.setViewOffset(r.width, r.height, 0, lift, r.width, r.height);
   look.setSize(Math.round(r.width), Math.round(r.height));
 }
 resize();
@@ -323,9 +339,13 @@ function frame() {
   ui.choice(s0.choice ?? null, cs?.highlight ?? -1, cs?.picked ?? -1);
   ui.el.dlg.style.visibility = s0.choice ? 'hidden' : 'visible';
   if (autoplay && !frozen && st > stepLength(s0)) goto((stepIndex + 1) % STEPS.length);
+  adam.group.visible = !USE_SPRITE;
   look.render(scene, camera);
+  adam.group.visible = true;
+  const wasUnit = adamUnit.group.visible; adamUnit.group.visible = false;
   const s = STEPS[stepIndex];
   if (s.speaker) drawPortrait(s.speaker.portrait, clock);
+  adamUnit.group.visible = wasUnit;
 }
 function tick() { if (!frozen) frame(); requestAnimationFrame(tick); }
 

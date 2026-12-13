@@ -2,7 +2,7 @@ import { build } from 'esbuild';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { DIALOGUE_CSS } from './src/ui/dialogue.js';
 await mkdir('dist', { recursive: true });
-await build({ entryPoints: ['src/story-preview.js'], bundle: true, format: 'iife', target: ['es2020'], outfile: 'dist/story.js', minify: true, legalComments: 'none' });
+await build({ entryPoints: ['src/story-preview.js'], bundle: true, format: 'iife', target: ['es2020'], outfile: 'dist/story.js', minify: true, legalComments: 'none', loader: { '.png': 'dataurl' } });
 const js = (await readFile('dist/story.js', 'utf8')).replace(/<\/script/gi, '<\\/script');
 // Galmuri11 Bold (SIL OFL 1.1), embedded so the page works offline.
 const font = (await readFile('node_modules/galmuri/dist/Galmuri11-Bold.woff2')).toString('base64');

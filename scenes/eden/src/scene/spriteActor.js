@@ -1,0 +1,61 @@
+import * as THREE from 'three';
+
+/**
+ * A map unit drawn from a pixel turnaround sheet, the way tactics RPGs stand
+ * 2D units on a 3D board. The sheet holds equal-width frames left to right:
+ * front, three-quarter (facing screen right), side (facing screen right), back.
+ * The quad turns about Y to face the camera; the frame comes from the angle
+ * between where the unit faces and where the camera stands, mirrored for the
+ * left-facing half. Unlit, so the sprite keeps its own pixel colours.
+ *
+ * update(camera, { moving, phase }) must run every frame after the unit's
+ * position and `yaw` are set.
+ */
+export function createSpriteActor(url, { frames = 4, height = 1.9, aspect = 34 / 76, shadow = 0.32 } = {}) {
+  const group = new THREE.Group();
+  const tex = new THREE.TextureLoader().load(url);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.generateMipmaps = false;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.repeat.set(1 / frames, 1);
+
+  const w = height * aspect;
+  const geo = new THREE.PlaneGeometry(w, height);
+  geo.translate(0, height / 2, 0);
+  const mat = new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, toneMapped: false });
+  const quad = new THREE.Mesh(geo, mat);
+  quad.castShadow = true;
+  group.add(quad);
+
+  // Soft contact shadow so the flat unit sits on the tile.
+  const sh = new THREE.Mesh(
+    new THREE.CircleGeometry(shadow, 20),
+    new THREE.MeshBasicMaterial({ color: 0x1c1a17, transparent: true, opacity: 0.32, depthWrite: false }),
+  );
+  sh.rotation.x = -Math.PI / 2;
+  sh.position.y = 0.02;
+  sh.scale.set(1, 0.7, 1);
+  group.add(sh);
+
+  const actor = { group, quad, yaw: 0, frame: 0, mirrored: false };
+  const v = new THREE.Vector3();
+  actor.update = (camera, { moving = false, phase = 0 } = {}) => {
+    group.getWorldPosition(v);
+    const camAng = Math.atan2(camera.position.x - v.x, camera.position.z - v.z);
+    quad.rotation.y = camAng;
+    let rel = actor.yaw - camAng;
+    rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+    const a = Math.abs(rel) * (180 / Math.PI);
+    const frame = a < 22.5 ? 0 : a < 67.5 ? 1 : a < 135 ? 2 : 3;
+    // Front and back read the same both ways; only 3/4 and side mirror.
+    const mirrored = rel < 0 && (frame === 1 || frame === 2);
+    actor.frame = frame; actor.mirrored = mirrored;
+    tex.repeat.x = (mirrored ? -1 : 1) / frames;
+    tex.offset.x = (mirrored ? frame + 1 : frame) / frames;
+    // No walk frames yet: a two-beat hop stands in for steps.
+    quad.position.y = moving ? Math.abs(Math.sin(phase)) * 0.07 : 0;
+  };
+  return actor;
+}

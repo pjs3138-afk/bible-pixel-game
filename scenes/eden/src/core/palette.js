@@ -12,7 +12,7 @@ export const PALETTE_HEX = [
   '#3b2a1d', '#533a26', '#6e4e33', '#8a6543', '#a98159', '#c9a37a',
   // garden greens, dark to light
   '#1d3a24', '#24492a', '#2d5a30', '#386b35', '#457d3a', '#548f40',
-  '#66a147', '#7bb352', '#93c461', '#add374', '#c8e290', '#e0efb0',
+  '#66a147', '#7bb352', '#93c461', '#add374', '#c8e290', '#8f8a3f',
   '#1f4a3e', '#2c6150',
   // river
   '#1d4f6e', '#24648a', '#2f7ea3', '#4199bb', '#5bb3cf', '#80cbe0',
@@ -27,8 +27,8 @@ export const PALETTE_HEX = [
   '#a8781e', '#d6a62e', '#f2cf55', '#fbe9a0',
   // blossom
   '#e86f9a', '#f5a8c4', '#8f5fb8', '#b896d8',
-  // accents
-  '#c46a2c', '#e89a48', '#4a6b8a', '#f4efe4',
+  // accents (two olive entries carry fig-leaf clothing in GPT-sourced sprites)
+  '#c46a2c', '#e89a48', '#6b6a2e', '#f4efe4',
 ];
 if (PALETTE_HEX.length !== 64) throw new Error(`palette must have 64 entries, has ${PALETTE_HEX.length}`);
 
@@ -51,5 +51,6 @@ export const C = {
   fruitDark: 0x7d1d22, fruit: 0xa8282c, fruitBright: 0xd23f3a,
   goldDark: 0xa8781e, gold: 0xd6a62e, goldBright: 0xf2cf55, goldPale: 0xfbe9a0,
   pink: 0xe86f9a, pinkPale: 0xf5a8c4, violet: 0x8f5fb8, lilac: 0xb896d8,
+  oliveDark: 0x6b6a2e, olive: 0x8f8a3f,
   orange: 0xc46a2c, amber: 0xe89a48, wool: 0xf4efe4, woolShade: 0xd8d2c2, eye: 0x1c1a17,
 };

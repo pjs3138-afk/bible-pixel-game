@@ -30,7 +30,7 @@ export function createDialogueUI(root) {
     setStep(i, total) { el.n.textContent = String(i + 1); el.of.textContent = `/ ${total}`; },
     show(step) {
       full = step.text;
-      el.who.textContent = step.speaker ?? '';
+      el.who.textContent = step.speaker?.name ?? step.speaker ?? '';
       el.ref.textContent = step.ref ?? '';
       el.dlg.classList.toggle('narration', !step.speaker);
       el.portrait.hidden = !step.speaker;
@@ -72,7 +72,7 @@ export const DIALOGUE_CSS = `
   .step .of { color: #bdb7a9; }
   .dlg { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(94vw, 1100px);
     min-height: 132px; display: flex; gap: 16px; align-items: stretch; z-index: 3; cursor: pointer;
-    background: linear-gradient(180deg, rgba(46,42,37,0.94), rgba(28,26,23,0.94));
+    background: linear-gradient(180deg, #2e2a25, #1c1a17);
     border: 3px solid #d6a62e; box-shadow: 0 0 0 3px #1c1a17, inset 0 0 0 2px #6e4e33, 4px 5px 0 3px rgba(0,0,0,0.25);
     padding: 12px 16px; color: #f7f3e8; }
   .dlg .portrait { flex: 0 0 112px; height: 112px; border: 3px solid #a8781e; box-shadow: 0 0 0 2px #1c1a17; background: #3f3a33; }
@@ -89,13 +89,13 @@ export const DIALOGUE_CSS = `
     padding: 14px 18px 10px; color: #f7f3e8; }
   .choices .prompt { color: #f2cf55; font-size: 18px; margin-bottom: 10px; }
   .choices ol { margin: 0; padding: 0; list-style: none; counter-reset: c; }
-  .choices li { counter-increment: c; font-size: 18px; line-height: 1.5; padding: 7px 10px 7px 34px; position: relative; margin-bottom: 6px;
+  .choices li { counter-increment: c; font-size: 18px; line-height: 1.5; padding: 7px 10px 7px 34px; margin-top: 10px; position: relative; margin-bottom: 6px;
     border: 2px solid #5b5852; background: #2e2a25; word-break: keep-all; }
   .choices li::before { content: counter(c); position: absolute; left: 10px; color: #9a958a; }
   .choices li.hot { border-color: #f2cf55; background: #3f3a33; }
   .choices li.hot::before { content: '▶'; color: #f2cf55; }
   .choices li.right { border-color: #93c461; background: #24492a; }
-  .choices li.right::after { content: '성경 말씀!'; position: absolute; right: 10px; top: 7px; color: #c8e290; font-size: 14px; }
+  .choices li.right::after { content: '성경 말씀!'; position: absolute; right: 10px; top: -11px; color: #1c1a17; background: #93c461; font-size: 12px; line-height: 1; padding: 3px 6px; border: 2px solid #1c1a17; }
   .choices li.dim { opacity: 0.45; }
   @keyframes blink { 50% { opacity: 0; } }
   @media (max-width: 620px) {
