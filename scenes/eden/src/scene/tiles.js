@@ -11,7 +11,7 @@ import { grassTex, pathTex, dirtTex, cliffTex, soilTex, waterTex, fallTex } from
  * levels[row][col]: integer level; types[row][col]: g grass, G light grass,
  * p cobble path, d dirt, w water. Row 0 is the back (-z), col 0 the left (-x).
  */
-export function createTiles(look, { levels, types, size = 1, step = 0.35, base = -0.42, bedDrop = 0.3, waterDrop = 0.1 }) {
+export function createTiles(look, { levels, types, size = 1, step = 0.35, base = -0.42, bedDrop = 0.3, waterDrop = 0.1, mats: matsOverride = {}, lipColor = C.grassDark, soilSplit = -0.12 }) {
   const rows = levels.length, cols = levels[0].length;
   const hx = (cols * size) / 2, hz = (rows * size) / 2;
   const isW = (r, c) => types[r]?.[c] === 'w';
@@ -58,7 +58,7 @@ export function createTiles(look, { levels, types, size = 1, step = 0.35, base =
       if (ng < g - 1e-4) {
         const outside = ng === base && (nr < 0 || nc < 0 || nr >= rows || nc >= cols);
         // Terrace step: stone. Slab edge: stone down to the lowest terrace, soil below.
-        const split = outside ? Math.max(base, Math.min(g, -0.12)) : ng;
+        const split = outside ? Math.max(base, Math.min(g, soilSplit)) : ng;
         if (g > split + 1e-4) quad('cliff', [p[0], split, p[1]], [q[0], split, q[1]], [q[0], g, q[1]], [p[0], g, p[1]],
           [[0, split / step * 1], [1, split / step], [1, g / step], [0, g / step]]);
         if (outside && split > base + 1e-4) quad('soil', [p[0], base, p[1]], [q[0], base, q[1]], [q[0], split, q[1]], [p[0], split, p[1]],
@@ -92,6 +92,7 @@ export function createTiles(look, { levels, types, size = 1, step = 0.35, base =
     water: look.mat(0xffffff, { map: waterTex(), roughness: 0.3, outline: false }),
     waterSide: look.mat(C.water, { outline: false }),
     fall: look.mat(0xffffff, { map: fallTex(), outline: false }),
+    ...matsOverride,
   };
   const group = new THREE.Group();
   for (const [key, b] of buckets) {
@@ -105,7 +106,7 @@ export function createTiles(look, { levels, types, size = 1, step = 0.35, base =
     group.add(m);
   }
   // Grass lips: a thin overhanging turf strip along each grass cliff top.
-  const lipMat = look.mat(C.grassDark);
+  const lipMat = look.mat(lipColor);
   for (const { p, q, y, side } of lips) {
     const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
     const lip = new THREE.Mesh(new THREE.BoxGeometry(len, 0.06, 0.06), lipMat);

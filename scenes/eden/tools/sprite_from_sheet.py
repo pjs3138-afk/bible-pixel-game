@@ -18,6 +18,8 @@ ap.add_argument('--frames', type=int, default=4)
 ap.add_argument('--ink', type=int, default=80, help='luma below this counts as line art')
 ap.add_argument('--palette', help='palette.js: snap the adaptive colours to its PALETTE_HEX')
 ap.add_argument('--outline', default='soft', choices=['ink', 'soft', 'none'], help='ink: flat dark line; soft: darkened neighbour colour (sits better in a lit scene)')
+ap.add_argument('--no-enclosed', action='store_true', help='keep near-background pixels that the border fill did not reach (eye whites)')
+ap.add_argument('--drop-shadow', action='store_true', help='remove baked grey ground shadows (low saturation mid-light pixels)')
 ap.add_argument('--inkfrac', type=float, default=0.3)
 a = ap.parse_args()
 
@@ -46,7 +48,17 @@ while q:
             bgmask[ny, nx] = True; q.append((ny, nx))
 # enclosed gaps (between arm and body) are not reached by the fill: any
 # pixel that is almost exactly the background colour is background too
-bgmask |= np.abs(px - bg).max(axis=2) < a.tol // 3
+if not a.no_enclosed:
+    bgmask |= np.abs(px - bg).max(axis=2) < a.tol // 3
+if a.drop_shadow:
+    mx = px.max(axis=2); mn = px.min(axis=2)
+    sat = (mx - mn) / np.maximum(mx, 1)
+    shadow = (sat < 0.3) & (mx > 100)
+    # only near the feet: eye whites and highlights higher up stay
+    rows_fg = np.where((~bgmask).any(axis=1))[0]
+    top_, bot_ = rows_fg.min(), rows_fg.max()
+    shadow[: int(bot_ - (bot_ - top_) * 0.14)] = False
+    bgmask |= shadow
 fg = ~bgmask
 # drop specks (labels, stray marks): erode+dilate
 m = Image.fromarray((fg * 255).astype(np.uint8))
