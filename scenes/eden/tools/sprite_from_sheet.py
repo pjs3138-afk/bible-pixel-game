@@ -17,6 +17,7 @@ ap.add_argument('--tol', type=int, default=38)
 ap.add_argument('--frames', type=int, default=4)
 ap.add_argument('--ink', type=int, default=80, help='luma below this counts as line art')
 ap.add_argument('--palette', help='palette.js: snap the adaptive colours to its PALETTE_HEX')
+ap.add_argument('--outline', default='soft', choices=['ink', 'soft', 'none'], help='ink: flat dark line; soft: darkened neighbour colour (sits better in a lit scene)')
 ap.add_argument('--inkfrac', type=float, default=0.3)
 a = ap.parse_args()
 
@@ -143,7 +144,15 @@ for i, (col, al) in enumerate(frames):
     for dy, dx in ((1,0),(-1,0),(0,1),(0,-1)):
         ring |= np.roll(np.roll(a_, dy, 0), dx, 1)
     ring &= ~a_
-    canvas[ring, :3] = INK; canvas[ring, 3] = 255
+    if a.outline == 'ink':
+        canvas[ring, :3] = INK; canvas[ring, 3] = 255
+    elif a.outline == 'soft':
+        acc = np.zeros(canvas.shape[:2] + (3,), np.float32); cnt = np.zeros(canvas.shape[:2], np.float32)
+        for dy, dx in ((1,0),(-1,0),(0,1),(0,-1)):
+            sh_a = np.roll(np.roll(a_, dy, 0), dx, 1); sh_c = np.roll(np.roll(canvas[:, :, :3], dy, 0), dx, 1).astype(np.float32)
+            acc += sh_c * sh_a[..., None]; cnt += sh_a
+        col = acc / np.maximum(cnt, 1)[..., None] * np.array([0.42, 0.36, 0.32])
+        canvas[ring, :3] = col[ring].astype(np.uint8); canvas[ring, 3] = 255
     sheet.paste(Image.fromarray(canvas, 'RGBA'), (i * fw, 0))
 
 sheet.save(a.out)

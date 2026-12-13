@@ -6,12 +6,13 @@ import * as THREE from 'three';
  * front, three-quarter (facing screen right), side (facing screen right), back.
  * The quad turns about Y to face the camera; the frame comes from the angle
  * between where the unit faces and where the camera stands, mirrored for the
- * left-facing half. Unlit, so the sprite keeps its own pixel colours.
+ * left-facing half. Draw the sheet at about one texel per board pixel so the
+ * unit's pixels match the scene's.
  *
  * update(camera, { moving, phase }) must run every frame after the unit's
  * position and `yaw` are set.
  */
-export function createSpriteActor(url, { frames = 4, height = 1.9, aspect = 34 / 76, shadow = 0.32 } = {}) {
+export function createSpriteActor(url, { frames = 4, height = 1.9, aspect = 23 / 50, shadow = 0.32 } = {}) {
   const group = new THREE.Group();
   const tex = new THREE.TextureLoader().load(url);
   tex.magFilter = THREE.NearestFilter;
@@ -24,9 +25,15 @@ export function createSpriteActor(url, { frames = 4, height = 1.9, aspect = 34 /
   const w = height * aspect;
   const geo = new THREE.PlaneGeometry(w, height);
   geo.translate(0, height / 2, 0);
-  const mat = new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, toneMapped: false });
+  // Normals tilted mostly up: the unit takes the same sun as the ground it
+  // stands on instead of going dark whenever the camera looks into the light.
+  const n = geo.attributes.normal;
+  for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0.85, 0.53);
+  // Lit like the board (sun, sky fill, tree shadows) so the unit does not read
+  // as a sticker pasted over the render.
+  const mat = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide });
   const quad = new THREE.Mesh(geo, mat);
-  quad.castShadow = true;
+  quad.receiveShadow = true;
   group.add(quad);
 
   // Soft contact shadow so the flat unit sits on the tile.
