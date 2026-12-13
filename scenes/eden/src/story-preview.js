@@ -12,6 +12,7 @@ import { STAND, walkPose, mixPose } from './scene/poses.js';
 import { haloPlane } from './scene/detail.js';
 import { createDialogueUI } from './ui/dialogue.js';
 import { createSpriteActor } from './scene/spriteActor.js';
+import { placeModel, poseClip, ready as modelsReady } from './scene/models.js';
 import adamSheet from '../assets/sprites/adam.png';
 import { clamp, smooth } from './config.js';
 
@@ -24,6 +25,10 @@ import { clamp, smooth } from './config.js';
 const canvas = document.getElementById('stage');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true });
 const look = createLook('pixel', renderer, { renderScale: 0.5 });
+
+// Background props and animals come from free CC BY models (?models=0 shows the
+// hand-built set instead).
+const USE_MODELS = new URLSearchParams(location.search).get('models') !== '0';
 
 // ---- map --------------------------------------------------------------------
 const COLS = 12, ROWS = 8;
@@ -57,20 +62,45 @@ const put = (obj, [x, z], yaw = 0) => { obj.position.set(x, tiles.height(x, z), 
 // Tree of life: gold fruit and a soft halo. Tree of knowledge: red fruit.
 const lifeTree = put(fruitTree(look, { seed: 4, scale: 1.0, fruit: C.goldBright, fruitShade: C.gold, leaves: [C.leaf, C.leafMid, C.grassMid], fruitCount: 16 }), at(3, 5, 0.5, 0));
 const glow = haloPlane(lifeTree, 3.2, 3.2, '242,207,85', 0.22, 0, 2.3, 0);
-const knowTree = put(fruitTree(look, { seed: 11, scale: 0.85 }), at(1, 2, 0.2, 0.3));
-put(palm(look, { seed: 2, lean: 0.4, scale: 0.9 }), at(0, 7), 2.4);
-put(palm(look, { seed: 9, lean: 0.25, scale: 0.75 }), at(4, 11), 2.0);
-put(palm(look, { seed: 5, lean: 0.3, scale: 0.8 }), at(0, 0), 1.0);
-put(palm(look, { seed: 6, lean: 0.35, scale: 0.7 }), at(7, 9), 3.0);
-for (const [r, c, s, b] of [[0, 4, 0.8, C.pinkPale], [2, 11, 0.7, C.lilac], [5, 0, 0.8, C.wool], [7, 6, 0.7, C.goldBright], [1, 6, 0.6, null]])
-  put(bush(look, { seed: r * 7 + c, scale: s, blossom: b }), at(r, c));
-for (const [r, c, s] of [[0, 2, 0.8], [1, 11, 0.9], [3, 0, 0.8], [4, 7, 0.6], [5, 4, 0.7], [6, 8, 0.7], [7, 11, 0.9], [2, 7, 0.6]])
-  put(fern(look, { seed: r * 12 + c, scale: s }), at(r, c, 0.15, -0.1));
-put(flowers(look, { seed: 3 }), at(4, 3));
-put(flowers(look, { seed: 12, count: 8 }), at(2, 1, 0.3, 0.3));
-put(flowers(look, { seed: 14, count: 8, colors: [C.goldBright, C.wool] }), at(5, 6));
-put(rock(look, { scale: 0.9 }), at(1, 10, -0.1, 0.2));
-put(rock(look, { scale: 0.7, yaw: 1.4 }), at(7, 2, 0.3, -0.3));
+let knowTree;
+if (!USE_MODELS) {
+  knowTree = put(fruitTree(look, { seed: 11, scale: 0.85 }), at(1, 2, 0.2, 0.3));
+  put(palm(look, { seed: 2, lean: 0.4, scale: 0.9 }), at(0, 7), 2.4);
+  put(palm(look, { seed: 9, lean: 0.25, scale: 0.75 }), at(4, 11), 2.0);
+  put(palm(look, { seed: 5, lean: 0.3, scale: 0.8 }), at(0, 0), 1.0);
+  put(palm(look, { seed: 6, lean: 0.35, scale: 0.7 }), at(7, 9), 3.0);
+  for (const [r, c, s, b] of [[0, 4, 0.8, C.pinkPale], [2, 11, 0.7, C.lilac], [5, 0, 0.8, C.wool], [7, 6, 0.7, C.goldBright], [1, 6, 0.6, null]])
+    put(bush(look, { seed: r * 7 + c, scale: s, blossom: b }), at(r, c));
+  for (const [r, c, s] of [[0, 2, 0.8], [1, 11, 0.9], [3, 0, 0.8], [4, 7, 0.6], [5, 4, 0.7], [6, 8, 0.7], [7, 11, 0.9], [2, 7, 0.6]])
+    put(fern(look, { seed: r * 12 + c, scale: s }), at(r, c, 0.15, -0.1));
+  put(flowers(look, { seed: 3 }), at(4, 3));
+  put(flowers(look, { seed: 12, count: 8 }), at(2, 1, 0.3, 0.3));
+  put(flowers(look, { seed: 14, count: 8, colors: [C.goldBright, C.wool] }), at(5, 6));
+  put(rock(look, { scale: 0.9 }), at(1, 10, -0.1, 0.2));
+  put(rock(look, { scale: 0.7, yaw: 1.4 }), at(7, 2, 0.3, -0.3));
+} else {
+  const M = (key, opts, spot, yaw = 0) => put(placeModel(key, { yaw, ...opts }), spot);
+  knowTree = M('appleTree', { height: 3.1, tint: 0xc8f0b0 }, at(1, 2, 0.2, 0.3), 0.6);
+  M('palmTree', { height: 3.4 }, at(0, 8, 0.2, -0.3), 5.5);
+  M('palmTree', { height: 3.6 }, at(4, 11), 2.0);
+  M('palmTree', { height: 3.8 }, at(0, 0), 1.0);
+  M('myrtleBush', { height: 0.9 }, at(7, 9), 0.6);
+  for (const [r, c, h, k] of [[0, 4, 0.8, 'roundBush'], [2, 11, 1.0, 'myrtleBush'], [5, 0, 0.9, 'myrtleBush'], [7, 6, 0.7, 'roundBush'], [1, 6, 0.6, 'roundBush']])
+    M(k, { height: h }, at(r, c), r * 1.3 + c);
+  for (const [r, c, h, k] of [[0, 2, 0.9, 'fernPlant'], [1, 11, 1.8, 'treeFern'], [3, 0, 0.8, 'fernPlant'], [4, 7, 0.6, 'fernPlant'], [5, 4, 0.7, 'fernPlant'], [6, 8, 0.7, 'fernPlant'], [7, 11, 2.0, 'treeFern'], [2, 7, 0.6, 'fernPlant']])
+    M(k, { height: h }, at(r, c, 0.15, -0.1), r + c * 0.7);
+  for (const [r, c, dx, dz] of [[4, 3, 0, 0], [4, 3, 0.3, 0.25], [2, 1, 0.3, 0.3], [5, 6, 0, 0], [5, 6, -0.25, 0.2], [3, 8, 0.1, 0.3]])
+    M('wildflower', { height: 0.45 }, at(r, c, dx, dz), r * 2 + c);
+  // River edge: reeds, lotus in the shallows, washed stones.
+  M('cattail', { height: 1.0 }, at(1, 8, 0.38, 0.1));
+  M('cattail', { height: 0.85 }, at(5, 9, 0.38, -0.2));
+  M('cattail', { height: 0.9 }, at(5, 2, 0.1, 0.4));
+  M('lotus', { height: 0.45 }, at(3, 10, 0, 0.1));
+  M('lotus', { height: 0.4 }, at(7, 1, 0.1, 0));
+  M('riverStones', { height: 0.25 }, at(6, 11, 0, 0.1));
+  M('mediumRock', { height: 0.4 }, at(1, 10, -0.1, 0.2), 0.4);
+  M('boulder', { height: 0.32 }, at(7, 2, 0.3, -0.3), 1.4);
+}
 const tufts = [];
 for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
   if (T[r][c] === 'w' || T[r][c] === 'p' || T[r][c] === 'd') continue;
@@ -97,7 +127,11 @@ const eve = buildPerson({ cloth: {}, skin: S(C.skin), leather: S(C.leafDark), ey
   { skin: S(C.skin), hair: S(C.hairWarm), top: S(C.leafMid), bottom: S(C.leafMid), shoe: S(C.skinShade), sleeve: 'none', hairStyle: 'long' });
 scene.add(eve.group);
 const eveGlow = haloPlane(scene, 2.2, 3.4, '251,233,160', 0, 0, 0, 0);
-const flock = [sheep(look), sheep(look, { scale: 0.75 })];
+// The animals God brings to Adam (2:19): two sheep, then a lion, deer, fox and
+// rabbit when the line calls them. Hand-built mode keeps only the two sheep.
+const flock = USE_MODELS
+  ? [['sheep', 0.8], ['sheep', 0.65], ['lion', 1.0], ['deer', 1.4], ['fox', 0.45], ['rabbit', 0.32]].map(([k, h]) => placeModel(k, { height: h }))
+  : [sheep(look), sheep(look, { scale: 0.75 })];
 for (const s of flock) scene.add(s);
 
 // Gold tactics cursor: a spinning diamond that bobs over the current subject.
@@ -114,6 +148,10 @@ const P = {
   adamStart: at(4, 4, 0.1, 0.2), adamTree: at(2, 3, 0.4, 0.2), adamMeet: at(4, 6, 0.0, 0.2),
   sheepA0: at(6, 6, 0.4, 0.4), sheepB0: at(7, 7, 0.0, 0.2), sheepA1: at(4, 7, 0.4, 0.3), sheepB1: at(5, 7, 0.2, 0.3),
 };
+// Start and gathered spots per animal, in flock order.
+const HERD0 = [P.sheepA0, P.sheepB0, at(7, 8, 0.2, 0.3), at(5, 8, 0.3, 0.1), at(7, 5, 0, 0.3), at(6, 4, 0.2, 0.2)];
+const HERD1 = [P.sheepA1, P.sheepB1, at(3, 7, 0.4, -0.1), at(5, 5, 0.3, 0.3), at(5, 6, 0.4, 0.45), at(4, 7, -0.25, 0.6)];
+const herdStart = HERD0.slice(0, flock.length), herdMet = HERD1.slice(0, flock.length);
 const GOD = { name: '하나님', portrait: 'light' };
 const STEPS = [
   { speaker: null, ref: '창세기 2:8', text: '하나님께서 동쪽 에덴에 동산을 일구시고, 손수 지으신 사람을 그곳에 두셨다.',
@@ -125,16 +163,16 @@ const STEPS = [
   { speaker: GOD, ref: '창세기 2:17', text: '그러나 선과 악을 알게 하는 나무의 열매만은 먹지 마라. 그것을 먹는 날에는 반드시 죽을 것이다.',
     cursor: 'know', adam: P.adamTree, face: 'know' },
   { speaker: null, ref: '창세기 2:19', text: '하나님께서 들짐승과 새들을 아담에게로 데려오셨다. 아담이 무엇이라고 부르는지 보시려는 것이었다.',
-    cursor: 'sheep', adam: P.adamMeet, face: 'sheep', sheep: [P.sheepA1, P.sheepB1] },
+    cursor: 'sheep', adam: P.adamMeet, face: 'sheep', sheep: 'met' },
   { speaker: null, ref: '창세기 2:21–22', text: '하나님께서 아담을 깊이 잠들게 하시고, 그의 갈빗대 하나로 여자를 지으셔서 아담에게로 데려오셨다.',
-    cursor: 'eve', adam: P.adamMeet, face: 'eve', sheep: [P.sheepA1, P.sheepB1], eve: true },
-  { speaker: null, ref: '창세기 2:23', text: '', cursor: 'adam', adam: P.adamMeet, face: 'eve', sheep: [P.sheepA1, P.sheepB1], eve: true,
+    cursor: 'eve', adam: P.adamMeet, face: 'eve', sheep: 'met', eve: true },
+  { speaker: null, ref: '창세기 2:23', text: '', cursor: 'adam', adam: P.adamMeet, face: 'eve', sheep: 'met', eve: true,
     choice: { prompt: '아담은 하와를 보고 무엇이라고 말했을까?', answer: 1, options: [
       '"너는 누구냐? 어디에서 왔느냐?"',
       '"드디어 나타났구나! 내 뼈에서 나온 뼈, 내 살에서 나온 살이로다."',
       '"이 동산은 내가 먼저 받았으니 저쪽으로 가거라."'] } },
   { speaker: { name: '아담', portrait: 'adam' }, ref: '창세기 2:23', text: '드디어 나타났구나! 내 뼈에서 나온 뼈, 내 살에서 나온 살이로다. 남자에게서 나왔으니 여자라 부르리라.',
-    cursor: 'adam', adam: P.adamMeet, face: 'eve', sheep: [P.sheepA1, P.sheepB1], eve: true },
+    cursor: 'adam', adam: P.adamMeet, face: 'eve', sheep: 'met', eve: true },
 ];
 
 function actorSpot(i, key, fallback) {
@@ -181,13 +219,17 @@ function poseStep(i, st, clock) {
   adamUnit.yaw = yaw;
   adamUnit.update(camera, { moving: m.moving, phase: m.dist * 3.2 });
   // Sheep: graze in place, then walk over when called.
-  const starts = [P.sheepA0, P.sheepB0];
+  const herdAt = (j) => (actorSpot(j, 'sheep', null) ? herdMet : herdStart);
   flock.forEach((s, k) => {
-    const from = (actorSpot(prev, 'sheep', null) ?? [P.sheepA0, P.sheepB0])[k];
-    const to = (actorSpot(i, 'sheep', null) ?? starts)[k];
+    const from = herdAt(prev)[k];
+    const to = herdAt(i)[k];
     const mm = moveAlong(from, to, Math.max(0, st - 0.4 - k * 0.5), 0.8);
     s.position.copy(mm.pos);
     s.rotation.y = mm.moving ? Math.atan2(mm.dir.x, mm.dir.z) : yawTo(mm.pos, adam.group.position.x, adam.group.position.z);
+    if (USE_MODELS) {
+      if (s.userData.clips) poseClip(s, mm.moving ? 'Walk' : 'Idle', mm.moving ? mm.dist * 1.1 : clock + k * 0.7);
+      return;
+    }
     const J = s.userData.joints;
     const ph = mm.dist * 9;
     J.legs.forEach((l, j) => { l.rotation.x = mm.moving ? Math.sin(ph + [0, Math.PI, Math.PI, 0][j]) * 0.45 : 0; });
@@ -363,4 +405,4 @@ window.__diorama = {
   /** Deterministic render of demo time T (seconds from the start of step 0). */
   demo(T) { let i = 0; while (i < STEPS.length - 1 && T > stepLength(STEPS[i])) { T -= stepLength(STEPS[i]); i++; } goto(i); frozen = { at: T, clock: T + i * 7 }; frame(); return i; },
 };
-window.__dioramaReady = true;
+modelsReady().then(() => { frame(); window.__dioramaReady = true; });
