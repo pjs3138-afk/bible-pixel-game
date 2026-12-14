@@ -38,12 +38,12 @@ export function createSpriteActor(url, { frames = 4, height = 1.9, aspect = 23 /
 
   // Soft contact shadow so the flat unit sits on the tile.
   const sh = new THREE.Mesh(
-    new THREE.CircleGeometry(shadow, 20),
-    new THREE.MeshBasicMaterial({ color: 0x1c1a17, transparent: true, opacity: 0.32, depthWrite: false }),
+    // Diamond (tile-shaped) so it reads as part of the isometric board.
+    new THREE.CircleGeometry(shadow, 4).rotateZ(Math.PI / 4),
+    new THREE.MeshBasicMaterial({ color: 0x1c1a17, transparent: true, opacity: 0.42, depthWrite: false }),
   );
   sh.rotation.x = -Math.PI / 2;
   sh.position.y = 0.02;
-  sh.scale.set(1, 0.7, 1);
   group.add(sh);
 
   const actor = { group, quad, yaw: 0, frame: 0, mirrored: false };
@@ -70,8 +70,9 @@ export function createSpriteActor(url, { frames = 4, height = 1.9, aspect = 23 /
     actor.frame = frame; actor.mirrored = mirrored;
     tex.repeat.x = (mirrored ? -1 : 1) / frames;
     tex.offset.x = (mirrored ? frame + 1 : frame) / frames;
-    // No walk frames yet: a two-beat hop stands in for steps.
-    quad.position.y = moving ? Math.abs(Math.sin(phase)) * 0.07 : 0;
+    // No walk frames yet: a small two-beat dip keeps the feet on the ground
+    // (a hop made the unit look like it floats).
+    quad.scale.y = moving ? 1 - Math.abs(Math.sin(phase)) * 0.035 : 1;
   };
   return actor;
 }

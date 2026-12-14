@@ -96,7 +96,7 @@ export function createEpisodePlayer(ep) {
   const decorated = ep.decorate(ctx); // { ready: Promise, spots: { id: Object3D }, update(t) }
 
   // ---- player ----------------------------------------------------------------
-  const actorOf = (d) => createSpriteActor(d.sheet, { frames: d.frames ?? 4, height: d.height ?? 1.05, aspect: d.aspect, shadow: d.shadow ?? 0.2, fixedFrame: d.fixedFrame ?? null, mirror: d.mirror ?? false });
+  const actorOf = (d) => createSpriteActor(d.sheet, { frames: d.frames ?? 4, height: d.height ?? 1.05, aspect: d.aspect, shadow: d.shadow ?? 0.32, fixedFrame: d.fixedFrame ?? null, mirror: d.mirror ?? false });
   const player = actorOf(ep.player);
   // Other people and creatures standing on the map (not walking yet).
   const npcs = {};
