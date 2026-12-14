@@ -47,7 +47,7 @@ createEpisodePlayer({
   // Camera-space rectangle of the 1536 x 1024 guide render the map was painted over.
   backdrop: { src: mapImage, spriteScale: 1, frame: { halfW: 8.55, top: 6.156, bottom: -6.954 } },
   blocked: [...TREE, ...HIGH],
-  player: { sheet: eveSheet, frames: 5, rows: 3, walkRows: [1, 2], aspect: 38 / 55, height: 1.24, start: [3, 1], yaw: -Math.PI / 4 + 0.9 },
+  player: { sheet: eveSheet, frames: 5, rows: 3, walkRows: [1, 0, 2, 0], aspect: 38 / 55, height: 1.24, start: [3, 1], yaw: -Math.PI / 4 + 0.9 },
   npcs: [
     { id: 'adam', sheet: adamSheet, frames: 5, aspect: 31 / 55, height: 1.3, tile: [4, 1], yaw: -Math.PI / 4 + 0.9 },
     // Coiled at the front right of the tree, facing left toward whoever comes along the path.

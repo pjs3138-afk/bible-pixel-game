@@ -72,7 +72,7 @@ export function createSpriteActor(url, { frames = 4, height = 1.9, aspect = 23 /
     tex.repeat.x = (mirrored ? -1 : 1) / frames;
     tex.offset.x = (mirrored ? frame + 1 : frame) / frames;
     if (walkRows) {
-      // Sheet rows: 0 = standing, walkRows = step A / step B, alternated while moving.
+      // Sheet rows: 0 = standing, 1 / 2 = steps; walkRows is the cycle played while moving.
       const row = moving ? walkRows[Math.floor(phase / 2) % walkRows.length] : 0;
       tex.offset.y = (rows - 1 - row) / rows;
     } else {
