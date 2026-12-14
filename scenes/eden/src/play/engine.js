@@ -1,0 +1,333 @@
+import * as THREE from 'three';
+import { createTiles } from '../scene/tiles.js';
+import { brickTex, turfTex, dryTex } from '../core/tacticsTextures.js';
+import { createSpriteActor } from '../scene/spriteActor.js';
+import { createPlayUI } from './ui.js';
+
+/**
+ * Episode player: the reusable frame for every Bible episode.
+ * One 12 x 8 block map, one walking character, a few "event spots".
+ * Click a tile to walk there; walk up to an event spot (or click it) and its
+ * script runs in the dialogue window: lines, then a two-way choice quiz.
+ *
+ * An episode file only supplies data: map heights/types, blocked tiles,
+ * decorations, the player sprite, and the scripts. See episodes/ep1.js.
+ */
+export function createEpisodePlayer(ep) {
+  const { levels: L, types: T } = ep.map;
+  const ROWS = L.length, COLS = L[0].length, STEP = ep.map.step ?? 0.5;
+
+  // ---- renderer: small render target, upscaled softly by the page ----------
+  const SOFT = 0.34;
+  const canvas = document.getElementById('stage');
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(SOFT);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+  const look = { mat: (hex, o = {}) => new THREE.MeshLambertMaterial({ color: hex, map: o.map ?? null }) };
+  const mk = (map) => new THREE.MeshLambertMaterial({ map });
+  const brick = brickTex(3);
+  const tiles = createTiles(look, {
+    levels: L, types: T, step: STEP, base: -1.6, soilSplit: -1.6, bedDrop: 0.25, waterDrop: 0.08, lipColor: 0x3f5a26,
+    mats: { grass0: mk(turfTex(7)), grass1: mk(turfTex(19, 0.25)), dirt: mk(dryTex(5)), cliff: mk(brick), soil: mk(brick), bed: look.mat(0x203a36) },
+  });
+  const scene = new THREE.Scene();
+  scene.add(tiles.group);
+  scene.add(new THREE.HemisphereLight(0xc9c4a0, 0x3a3020, 1.1));
+  const sun = new THREE.DirectionalLight(0xffd59a, 2.6);
+  sun.position.set(...(ep.sun ?? [-7, 9, -2]));
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 9, bottom: -9, near: 0.5, far: 40 });
+  sun.shadow.bias = -0.0008;
+  scene.add(sun);
+
+  // ---- grid helpers ----------------------------------------------------------
+  const inside = (r, c) => r >= 0 && c >= 0 && r < ROWS && c < COLS;
+  const key = (r, c) => r * COLS + c;
+  const blocked = new Set((ep.blocked ?? []).map(([r, c]) => key(r, c)));
+  for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (T[r][c] === 'w') blocked.add(key(r, c));
+  const walkable = (r, c) => inside(r, c) && !blocked.has(key(r, c));
+  const tileY = (r, c) => tiles.center(r, c).y;
+  const at = (r, c, dx = 0, dz = 0) => { const p = tiles.center(r, c); return [p.x + dx, p.z + dz]; };
+  const put = (obj, [x, z], yaw = 0) => { obj.position.set(x, tiles.height(x, z), z); obj.rotation.y = yaw; scene.add(obj); return obj; };
+  const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+  /** Shortest walk (4 directions, climb or drop at most one level per step). */
+  function findPath(from, to) {
+    if (!walkable(...to)) return null;
+    const prev = new Map([[key(...from), null]]);
+    const q = [from];
+    while (q.length) {
+      const [r, c] = q.shift();
+      if (r === to[0] && c === to[1]) break;
+      for (const [dr, dc] of N4) {
+        const nr = r + dr, nc = c + dc;
+        if (!walkable(nr, nc) || prev.has(key(nr, nc)) || Math.abs(L[nr][nc] - L[r][c]) > 1) continue;
+        prev.set(key(nr, nc), [r, c]);
+        q.push([nr, nc]);
+      }
+    }
+    if (!prev.has(key(...to))) return null;
+    const path = [];
+    for (let p = to; p; p = prev.get(key(...p))) path.unshift(p);
+    return path;
+  }
+
+  // ---- episode decorations (trees, serpent, ...) ----------------------------
+  const ctx = { THREE, scene, tiles, look, at, put };
+  const decorated = ep.decorate(ctx); // { ready: Promise, spots: { id: Object3D }, update(t) }
+
+  // ---- player ----------------------------------------------------------------
+  const player = createSpriteActor(ep.player.sheet, { height: 1.05, aspect: ep.player.aspect, shadow: 0.2 });
+  const me = { tile: [...ep.player.start], path: [], seg: 0, moving: false, onArrive: null };
+  put(player.group, at(...me.tile));
+  player.yaw = ep.player.yaw ?? Math.PI * 0.25;
+
+  // ---- camera: fixed isometric (45 degrees around, about 30 degrees down) ---
+  // Series rule: the 12-tile long side runs from screen lower left to upper right.
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+  const AZ = ep.camera?.az ?? -Math.PI / 4, EL = (30 * Math.PI) / 180, D = 30;
+  camera.position.set(Math.sin(AZ) * Math.cos(EL) * D, Math.sin(EL) * D, Math.cos(AZ) * Math.cos(EL) * D);
+  camera.lookAt(0, 0.2, 0);
+  function resize() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    renderer.setSize(w, h, false);
+    // Fit the whole board; leave the bottom quarter for the dialogue window.
+    const halfW = Math.max(9, 6.6 * (w / h));
+    const halfH = halfW * (h / w);
+    Object.assign(camera, { left: -halfW, right: halfW, top: halfH * 1.02, bottom: -halfH * 1.28 });
+    camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // ---- tile cursor (hover) and destination marker ---------------------------
+  function squareLoop(color, inset) {
+    const s = 0.5 - inset;
+    const g = new THREE.BufferGeometry().setFromPoints([[-s, -s], [s, -s], [s, s], [-s, s]].map(([x, z]) => new THREE.Vector3(x, 0, z)));
+    const m = new THREE.LineLoop(g, new THREE.LineBasicMaterial({ color, transparent: true, depthTest: false }));
+    m.renderOrder = 10;
+    return m;
+  }
+  const hover = new THREE.Group();
+  const hoverFill = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.92), new THREE.MeshBasicMaterial({ color: 0x6fb4ff, transparent: true, opacity: 0.28, depthWrite: false }));
+  hoverFill.rotation.x = -Math.PI / 2;
+  hover.add(hoverFill, squareLoop(0xffffff, 0.04), squareLoop(0x2a5fae, 0.08));
+  hover.visible = false;
+  scene.add(hover);
+  const goal = squareLoop(0xf2cf55, 0.06);
+  goal.visible = false;
+  scene.add(goal);
+
+  // Floating gold arrow over the next event spot (where to go).
+  const arrowShape = new THREE.Shape([[-0.16, 0.22], [0.16, 0.22], [0.16, 0.1], [0.3, 0.1], [0, -0.2], [-0.3, 0.1], [-0.16, 0.1]].map(([x, y]) => new THREE.Vector2(x, y)));
+  const arrow = new THREE.Mesh(new THREE.ShapeGeometry(arrowShape), new THREE.MeshBasicMaterial({ color: 0xf2cf55, depthTest: false, side: THREE.DoubleSide }));
+  const arrowEdge = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(arrowShape.getPoints()), new THREE.LineBasicMaterial({ color: 0x1c1a17, depthTest: false }));
+  arrow.add(arrowEdge);
+  arrow.renderOrder = arrowEdge.renderOrder = 11;
+  scene.add(arrow);
+
+  // ---- picking ---------------------------------------------------------------
+  const ray = new THREE.Raycaster();
+  const ndc = new THREE.Vector2();
+  const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const hit = new THREE.Vector3();
+  function pickTile(ev) {
+    const rect = canvas.getBoundingClientRect();
+    ndc.set(((ev.clientX - rect.left) / rect.width) * 2 - 1, -((ev.clientY - rect.top) / rect.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    // Highest terrace first: along the view ray it is the nearest surface.
+    const maxLv = Math.max(...L.flat());
+    for (let lv = maxLv; lv >= 0; lv--) {
+      plane.constant = -lv * STEP;
+      if (!ray.ray.intersectPlane(plane, hit)) continue;
+      const c = Math.floor((hit.x + tiles.hx) / tiles.size), r = Math.floor((hit.z + tiles.hz) / tiles.size);
+      if (inside(r, c) && L[r][c] === lv) return [r, c];
+    }
+    return null;
+  }
+  function pickSpot() {
+    for (const s of ep.spots) {
+      const obj = decorated.spots[s.id];
+      if (!s.done && obj && ray.intersectObjects([].concat(obj), true).length) return s;
+    }
+    return null;
+  }
+  const spotOfTile = (r, c) => ep.spots.find((s) => !s.done && s.tiles.some(([a, b]) => a === r && b === c));
+  const nearSpot = ([r, c]) => ep.spots.find((s) => !s.done && s.tiles.some(([a, b]) => Math.abs(a - r) <= 1 && Math.abs(b - c) <= 1));
+
+  // ---- UI and script runner ----------------------------------------------------
+  const ui = createPlayUI(document.body);
+  ui.setChapter(ep.chapter.book, ep.chapter.place);
+  let busy = false; // a script is running: no walking
+
+  const portraitCam = new THREE.PerspectiveCamera(22, 1, 0.1, 50);
+  const pRenderer = new THREE.WebGLRenderer({ canvas: ui.el.portraitCanvas, antialias: false, alpha: false });
+  pRenderer.setPixelRatio(1);
+  pRenderer.setSize(48, 48, false);
+  pRenderer.shadowMap.enabled = true;
+  pRenderer.outputColorSpace = THREE.SRGBColorSpace;
+  pRenderer.setClearColor(0x3f3a33);
+  const camDir = camera.position.clone().normalize();
+  const tmp = new THREE.Vector3();
+  function drawPortrait(who) {
+    if (!who) return;
+    if (who === 'player') tmp.copy(player.group.position).add(new THREE.Vector3(0, 0.78, 0));
+    else decorated.portraitTarget(who, tmp);
+    portraitCam.position.copy(tmp).addScaledVector(camDir, who === 'player' ? 2.2 : 2.6);
+    portraitCam.position.y -= who === 'player' ? 0.35 : 0.15;
+    portraitCam.lookAt(tmp);
+    const vis = [hover.visible, goal.visible, arrow.visible];
+    hover.visible = goal.visible = arrow.visible = false;
+    player.update(portraitCam);
+    pRenderer.render(scene, portraitCam);
+    player.update(camera);
+    [hover.visible, goal.visible, arrow.visible] = vis;
+  }
+
+  const speakers = ep.speakers;
+  async function runScript(lines) {
+    busy = true;
+    hover.visible = false;
+    for (let i = 0; i < lines.length; i++) {
+      const s = lines[i];
+      if (s.choice) {
+        for (;;) {
+          const sp = speakers[s.choice.who];
+          const pick = await ui.choose({ ...s.choice, speaker: sp, onPortrait: () => drawPortrait(sp?.portrait) });
+          const opt = s.choice.options[pick];
+          if (opt.reply) await runLines(opt.reply);
+          if (opt.correct) break;
+        }
+      } else {
+        await runLines([s]);
+      }
+    }
+    ui.hideDialogue();
+    busy = false;
+  }
+  async function runLines(lines) {
+    for (const s of lines) {
+      if (s.end) { await ui.endCard(s.end); continue; }
+      if ('hint' in s) { ui.setHint(s.hint); continue; }
+      const sp = s.who ? speakers[s.who] : null;
+      await ui.say({ name: sp?.name, text: s.text, ref: s.ref, onPortrait: sp ? () => drawPortrait(sp.portrait) : null });
+    }
+  }
+
+  // ---- input -------------------------------------------------------------------
+  function walkTo(target, onArrive) {
+    const path = findPath(me.tile, target);
+    if (!path) return false;
+    me.path = path; me.seg = 0; me.segT = 0; me.moving = path.length > 1; me.onArrive = onArrive;
+    goal.visible = me.moving;
+    goal.position.set(tiles.center(...target).x, tileY(...target) + 0.02, tiles.center(...target).z);
+    if (!me.moving) arrived();
+    return true;
+  }
+  /** Nearest walkable tile next to an event spot, by walking distance. */
+  function approach(spot) {
+    let best = null;
+    // Preferred standing tiles first (so the player does not hide the speaker).
+    for (const t of spot.stand ?? []) {
+      const p = findPath(me.tile, t);
+      if (p && (!best || p.length < best.length)) best = p;
+    }
+    if (best) return best[best.length - 1];
+    for (const [r, c] of spot.tiles) for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+      if (Math.abs(dr) + Math.abs(dc) !== 1) continue;
+      const p = findPath(me.tile, [r + dr, c + dc]);
+      if (p && (!best || p.length < best.length)) best = p;
+    }
+    return best ? best[best.length - 1] : null;
+  }
+  function arrived() {
+    me.moving = false; goal.visible = false;
+    const cb = me.onArrive; me.onArrive = null;
+    const spot = nearSpot(me.tile);
+    if (cb) cb();
+    else if (spot) trigger(spot);
+  }
+  const onTile = (list) => list?.some(([r, c]) => r === me.tile[0] && c === me.tile[1]);
+  function trigger(spot) {
+    if (spot.stand && !onTile(spot.stand)) {
+      const dest = approach(spot);
+      if (dest && !(dest[0] === me.tile[0] && dest[1] === me.tile[1])) { walkTo(dest, () => trigger(spot)); return; }
+    }
+    const [r, c] = spot.tiles[0];
+    const p = tiles.center(r, c);
+    const q = player.group.position;
+    player.yaw = Math.atan2(p.x - q.x, p.z - q.z);
+    spot.done = true;
+    runScript(spot.script).then(() => { if (spot.after) runLines(spot.after); });
+  }
+  function onClick(ev) {
+    if (busy || me.moving) return;
+    ray.setFromCamera(ndc, camera);
+    const t = pickTile(ev);
+    const spot = pickSpot() ?? (t && spotOfTile(...t));
+    if (spot) {
+      const dest = approach(spot);
+      if (dest) walkTo(dest, () => trigger(spot));
+      return;
+    }
+    if (t) walkTo(t);
+  }
+  canvas.addEventListener('pointermove', (ev) => {
+    const t = busy ? null : pickTile(ev);
+    hover.visible = !!t && walkable(...t);
+    if (hover.visible) hover.position.set(tiles.center(...t).x, tileY(...t) + 0.02, tiles.center(...t).z);
+    canvas.style.cursor = hover.visible || (t && spotOfTile(...t)) ? 'pointer' : 'default';
+  });
+  canvas.addEventListener('click', onClick);
+
+  // ---- frame loop --------------------------------------------------------------
+  const SPEED = 3.2; // tiles per second
+  let last = performance.now() / 1000;
+  function step(t) {
+    const dt = Math.min(0.05, t - last); last = t;
+    if (me.moving) {
+      me.segT += dt * SPEED;
+      while (me.segT >= 1 && me.moving) {
+        me.segT -= 1; me.seg++;
+        me.tile = me.path[me.seg];
+        if (me.seg >= me.path.length - 1) { me.segT = 0; arrived(); }
+      }
+      if (me.moving) {
+        const a = tiles.center(...me.path[me.seg]), b = tiles.center(...me.path[me.seg + 1]);
+        const k = me.segT, ya = a.y, yb = b.y;
+        // Climb or drop in the middle of the step, with a little hop.
+        const y = ya + (yb - ya) * THREE.MathUtils.smoothstep(k, 0.3, 0.7) + Math.sin(k * Math.PI) * (ya !== yb ? 0.25 : 0);
+        player.group.position.set(a.x + (b.x - a.x) * k, y, a.z + (b.z - a.z) * k);
+        player.yaw = Math.atan2(b.x - a.x, b.z - a.z);
+      }
+    }
+    if (!me.moving) { const p = tiles.center(...me.tile); player.group.position.set(p.x, p.y, p.z); }
+    // Arrow over the next unfinished spot.
+    const next = ep.spots.find((s) => !s.done);
+    arrow.visible = !!next && !busy;
+    if (next) {
+      decorated.arrowAnchor(next.id, tmp);
+      arrow.position.set(tmp.x, tmp.y + 0.15 + Math.abs(Math.sin(t * 3)) * 0.18, tmp.z);
+      arrow.quaternion.copy(camera.quaternion);
+    }
+    hoverFill.material.opacity = 0.2 + 0.12 * Math.sin(t * 5);
+    tiles.update(t);
+    decorated.update?.(t);
+    player.update(camera, { moving: me.moving, phase: t * 12 });
+    renderer.render(scene, camera);
+    ui.tick(t);
+  }
+  decorated.ready.then(() => {
+    step(performance.now() / 1000);
+    window.__playReady = true;
+    runLines(ep.intro);
+  });
+  (function loop() { step(performance.now() / 1000); requestAnimationFrame(loop); })();
+
+  // QA hooks
+  window.__play = { walkTo, findPath, me, spots: ep.spots, ui };
+}
