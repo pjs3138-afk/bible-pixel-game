@@ -18,7 +18,9 @@ export function createEpisodePlayer(ep) {
   const ROWS = L.length, COLS = L[0].length, STEP = ep.map.step ?? 0.5;
 
   // ---- renderer: small render target, upscaled softly by the page ----------
-  const SOFT = ep.backdrop ? 1 : 0.34; // a painted backdrop is drawn crisp; 3D blocks are upscaled softly
+  // 3D layer render scale; the page upscales it smoothly so sprite pixels get the
+  // same big, slightly soft look as the painted map (which is drawn as an <img>).
+  const SOFT = ep.backdrop ? (ep.backdrop.spriteScale ?? 0.75) : 0.34;
   const canvas = document.getElementById('stage');
   // Painted map (GPT) behind the transparent 3D canvas. It was aligned to the
   // ?guide=1 render, so it is pinned to the same camera-space rectangle.
