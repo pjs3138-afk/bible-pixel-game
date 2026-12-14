@@ -46,6 +46,8 @@ def main():
     ap.add_argument('--height', type=int, default=55)
     ap.add_argument('--head', type=float, default=1.0, help='head enlarge factor (sprite_tweak)')
     ap.add_argument('--soften', type=float, default=0.4)
+    ap.add_argument('--ink', type=int, default=60, help='sprite_from_sheet --ink (lower = thinner eyes/brows)')
+    ap.add_argument('--inkfrac', type=float, default=0.3)
     ap.add_argument('--color', type=float, default=1.35)
     ap.add_argument('--bright', type=float, default=1.12)
     o = ap.parse_args()
@@ -71,7 +73,7 @@ def main():
             q = os.path.join(tmp, f'{r}{c}o.png')
             subprocess.run([sys.executable, os.path.join(HERE, 'sprite_from_sheet.py'), p, q,
                             '--frames', '1', '--height', str(round((fy1 - fy0) * k)), '--outline', 'none',
-                            '--ink', '60', '--no-enclosed'], check=True, capture_output=True)
+                            '--ink', str(o.ink), '--inkfrac', str(o.inkfrac), '--no-enclosed'], check=True, capture_output=True)
             f = Image.open(q).convert('RGBA')
             a = np.asarray(f)[:, :, 3]
             ys, xs = np.nonzero(a > 0)

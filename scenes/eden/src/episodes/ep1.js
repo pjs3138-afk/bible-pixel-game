@@ -3,9 +3,9 @@ import eveSheet from '../../assets/sprites/eve-5walk.png';
 import adamSheet from '../../assets/sprites/adam-5walk.png';
 import serpentSheet from '../../assets/sprites/serpent-2.png';
 import mapImage from '../../assets/maps/ep1-map.png';
-import adamFace from '../../assets/portraits/adam.png';
-import eveFace from '../../assets/portraits/eve.png';
-import serpentFace from '../../assets/portraits/serpent.png';
+import adamFace from '../../assets/portraits/adam.jpg';
+import eveFace from '../../assets/portraits/eve.jpg';
+import serpentFace from '../../assets/portraits/serpent.jpg';
 
 /**
  * Episode 1 (Genesis 3:1-7), first beat: walk to the tree in the middle of the

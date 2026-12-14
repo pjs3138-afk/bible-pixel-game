@@ -232,7 +232,7 @@ export function createEpisodePlayer(ep) {
       if (s.choice) {
         for (;;) {
           const sp = speakers[s.choice.who];
-          const pick = await ui.choose({ ...s.choice, speaker: sp, onPortrait: portraitFn(sp) });
+          const pick = await ui.choose({ ...s.choice, speaker: sp, onPortrait: portraitFn(sp), side: sideOf(s.choice.who), anchor: anchorOf(s.choice.who) });
           const opt = s.choice.options[pick];
           if (opt.reply) await runLines(opt.reply);
           if (opt.correct) break;
@@ -243,6 +243,19 @@ export function createEpisodePlayer(ep) {
     }
     ui.hideDialogue();
     busy = false;
+  }
+  // Heroine speaks from the bottom-left balloon, everyone else from the top right.
+  const sideOf = (who) => (who === 'player' ? 'bottom' : 'top');
+  // Screen point just above the speaker's head, for the balloon tail.
+  const anchorV = new THREE.Vector3();
+  function anchorOf(who) {
+    const a = who === 'player' ? { group: player.group, h: ep.player.height ?? 1.05 } : npcs[who] ? { group: npcs[who].group, h: npcs[who].height } : null;
+    if (!a) return null;
+    return () => {
+      anchorV.copy(a.group.position); anchorV.y += a.h * 1.05;
+      anchorV.project(camera);
+      return { x: (anchorV.x + 1) / 2 * innerWidth, y: (1 - anchorV.y) / 2 * innerHeight };
+    };
   }
   // Painted portrait image if the speaker has one, else a live render of the map figure.
   function portraitFn(sp) {
@@ -255,7 +268,7 @@ export function createEpisodePlayer(ep) {
       if (s.end) { await ui.endCard(s.end); continue; }
       if ('hint' in s) { ui.setHint(s.hint); continue; }
       const sp = s.who ? speakers[s.who] : null;
-      await ui.say({ name: sp?.name, text: s.text, ref: s.ref, onPortrait: portraitFn(sp) });
+      await ui.say({ name: sp?.name, text: s.text, ref: s.ref, onPortrait: portraitFn(sp), side: sideOf(s.who), anchor: anchorOf(s.who) });
     }
   }
 

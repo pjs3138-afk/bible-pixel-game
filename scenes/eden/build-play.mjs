@@ -4,7 +4,7 @@ import { PLAY_CSS } from './src/play/ui.js';
 // Usage: node build-play.mjs [episode]  (default ep1) -> <episode>-play.html, one offline file.
 const ep = process.argv[2] ?? 'ep1';
 await mkdir('dist', { recursive: true });
-await build({ entryPoints: [`src/episodes/${ep}.js`], bundle: true, format: 'iife', target: ['es2020'], outfile: `dist/${ep}-play.js`, minify: true, legalComments: 'none', loader: { '.png': 'dataurl', '.glb': 'binary' } });
+await build({ entryPoints: [`src/episodes/${ep}.js`], bundle: true, format: 'iife', target: ['es2020'], outfile: `dist/${ep}-play.js`, minify: true, legalComments: 'none', loader: { '.png': 'dataurl', '.jpg': 'dataurl', '.glb': 'binary' } });
 const js = (await readFile(`dist/${ep}-play.js`, 'utf8')).replace(/<\/script/gi, '<\\/script');
 // Galmuri11 Bold (SIL OFL 1.1), embedded so the page works offline.
 const font = (await readFile('node_modules/galmuri/dist/Galmuri11-Bold.woff2')).toString('base64');
