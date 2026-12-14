@@ -18,6 +18,8 @@ ap.add_argument('--frames', type=int, default=4)
 ap.add_argument('--ink', type=int, default=80, help='luma below this counts as line art')
 ap.add_argument('--palette', help='palette.js: snap the adaptive colours to its PALETTE_HEX')
 ap.add_argument('--outline', default='soft', choices=['ink', 'soft', 'none'], help='ink: flat dark line; soft: darkened neighbour colour (sits better in a lit scene)')
+ap.add_argument('--outline-color', help='flat outline colour as hex (overrides --outline), e.g. 3a3430')
+ap.add_argument('--smooth', type=int, default=0, help='smooth the silhouette N times (3x3 majority) so the outline runs clean, without 1px spurs and notches')
 ap.add_argument('--soft', type=float, default=1.0, help='soft outline: 1 = dark (default), higher = lighter, e.g. 1.6')
 ap.add_argument('--no-enclosed', action='store_true', help='keep near-background pixels that the border fill did not reach (eye whites)')
 ap.add_argument('--drop-shadow', action='store_true', help='remove baked grey ground shadows (low saturation mid-light pixels)')
@@ -132,6 +134,21 @@ for i, (col, al) in enumerate(frames):
     q = col.quantize(palette=pal_img, dither=Image.Dither.NONE).convert('RGB')
     rgb = np.asarray(q).copy()
     alpha = np.asarray(al) > 140
+    for _ in range(a.smooth):
+        # 3x3 majority vote on the silhouette: shaves 1px spikes, fills 1px notches
+        ap_ = np.pad(alpha, 1)
+        votes = sum(ap_[1+dy:1+dy+alpha.shape[0], 1+dx:1+dx+alpha.shape[1]].astype(int) for dy in (-1,0,1) for dx in (-1,0,1))
+        grown = (votes >= 5) & ~alpha
+        alpha = votes >= 5
+        if grown.any():
+            # new pixels take the mean colour of their opaque neighbours
+            rp = np.pad(rgb.astype(np.float32), ((1,1),(1,1),(0,0))); op = np.pad(~grown & (votes >= 0) & (np.asarray(al) > 140), 1)
+            acc = np.zeros(rgb.shape, np.float32); cnt = np.zeros(alpha.shape, np.float32)
+            for dy in (-1,0,1):
+                for dx in (-1,0,1):
+                    m_ = op[1+dy:1+dy+alpha.shape[0], 1+dx:1+dx+alpha.shape[1]]
+                    acc += rp[1+dy:1+dy+alpha.shape[0], 1+dx:1+dx+alpha.shape[1]] * m_[..., None]; cnt += m_
+            rgb[grown] = (acc[grown] / np.maximum(cnt[grown], 1)[:, None]).astype(np.uint8)
     # speckle cleanup: a pixel sharing its colour with none of its 8 neighbours (darks kept)
     # takes the most common neighbour colour (once)
     for _ in range(1):
@@ -157,7 +174,9 @@ for i, (col, al) in enumerate(frames):
     for dy, dx in ((1,0),(-1,0),(0,1),(0,-1)):
         ring |= np.roll(np.roll(a_, dy, 0), dx, 1)
     ring &= ~a_
-    if a.outline == 'ink':
+    if a.outline_color:
+        canvas[ring, :3] = [int(a.outline_color[i:i+2], 16) for i in (0, 2, 4)]; canvas[ring, 3] = 255
+    elif a.outline == 'ink':
         canvas[ring, :3] = INK; canvas[ring, 3] = 255
     elif a.outline == 'soft':
         acc = np.zeros(canvas.shape[:2] + (3,), np.float32); cnt = np.zeros(canvas.shape[:2], np.float32)
