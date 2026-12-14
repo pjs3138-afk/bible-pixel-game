@@ -12,7 +12,7 @@ import * as THREE from 'three';
  * update(camera, { moving, phase }) must run every frame after the unit's
  * position and `yaw` are set.
  */
-export function createSpriteActor(url, { frames = 4, height = 1.9, aspect = 23 / 50, shadow = 0.32, fixedFrame = null, mirror = false } = {}) {
+export function createSpriteActor(url, { frames = 4, height = 1.9, aspect = 23 / 50, shadow = 0.32, fixedFrame = null, mirror = false, rows = 1, walkRows = null } = {}) {
   const group = new THREE.Group();
   const tex = new THREE.TextureLoader().load(url);
   tex.magFilter = THREE.NearestFilter;
@@ -20,7 +20,8 @@ export function createSpriteActor(url, { frames = 4, height = 1.9, aspect = 23 /
   tex.generateMipmaps = false;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
-  tex.repeat.set(1 / frames, 1);
+  tex.repeat.set(1 / frames, 1 / rows);
+  tex.offset.y = (rows - 1) / rows; // row 0 (standing) is the top row
 
   const w = height * aspect;
   const geo = new THREE.PlaneGeometry(w, height);
@@ -70,9 +71,15 @@ export function createSpriteActor(url, { frames = 4, height = 1.9, aspect = 23 /
     actor.frame = frame; actor.mirrored = mirrored;
     tex.repeat.x = (mirrored ? -1 : 1) / frames;
     tex.offset.x = (mirrored ? frame + 1 : frame) / frames;
-    // No walk frames yet: a small two-beat dip keeps the feet on the ground
-    // (a hop made the unit look like it floats).
-    quad.scale.y = moving ? 1 - Math.abs(Math.sin(phase)) * 0.035 : 1;
+    if (walkRows) {
+      // Sheet rows: 0 = standing, walkRows = step A / step B, alternated while moving.
+      const row = moving ? walkRows[Math.floor(phase / 2) % walkRows.length] : 0;
+      tex.offset.y = (rows - 1 - row) / rows;
+    } else {
+      // No walk frames: a small two-beat dip keeps the feet on the ground
+      // (a hop made the unit look like it floats).
+      quad.scale.y = moving ? 1 - Math.abs(Math.sin(phase)) * 0.035 : 1;
+    }
   };
   return actor;
 }
