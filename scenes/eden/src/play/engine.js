@@ -6,7 +6,7 @@ import { createPlayUI } from './ui.js';
 
 /**
  * Episode player: the reusable frame for every Bible episode.
- * One 12 x 8 block map, one walking character, a few "event spots".
+ * One 10 x 6 block map, one walking character, a few "event spots".
  * Click a tile to walk there; walk up to an event spot (or click it) and its
  * script runs in the dialogue window: lines, then a two-way choice quiz.
  *
@@ -87,7 +87,7 @@ export function createEpisodePlayer(ep) {
   player.yaw = ep.player.yaw ?? Math.PI * 0.25;
 
   // ---- camera: fixed isometric (45 degrees around, about 30 degrees down) ---
-  // Series rule: the 12-tile long side runs from screen lower left to upper right.
+  // Series rule: the long side (10 tiles) runs from screen lower left to upper right.
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
   const AZ = ep.camera?.az ?? -Math.PI / 4, EL = (30 * Math.PI) / 180, D = 30;
   camera.position.set(Math.sin(AZ) * Math.cos(EL) * D, Math.sin(EL) * D, Math.cos(AZ) * Math.cos(EL) * D);
@@ -96,9 +96,9 @@ export function createEpisodePlayer(ep) {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     renderer.setSize(w, h, false);
     // Fit the whole board; leave the bottom quarter for the dialogue window.
-    const halfW = Math.max(9, 6.6 * (w / h));
+    const halfW = Math.max(0.85 * COLS, 0.95 * ROWS * (w / h));
     const halfH = halfW * (h / w);
-    Object.assign(camera, { left: -halfW, right: halfW, top: halfH * 1.02, bottom: -halfH * 1.28 });
+    Object.assign(camera, { left: -halfW, right: halfW, top: halfH * 1.08, bottom: -halfH * 1.22 });
     camera.updateProjectionMatrix();
   }
   window.addEventListener('resize', resize);
@@ -182,7 +182,10 @@ export function createEpisodePlayer(ep) {
     portraitCam.lookAt(tmp);
     const vis = [hover.visible, goal.visible, arrow.visible];
     hover.visible = goal.visible = arrow.visible = false;
+    const yaw = player.yaw;
+    if (who === 'player') player.yaw = Math.atan2(camDir.x, camDir.z) + 0.4; // portrait shows the face
     player.update(portraitCam);
+    player.yaw = yaw;
     pRenderer.render(scene, portraitCam);
     player.update(camera);
     [hover.visible, goal.visible, arrow.visible] = vis;

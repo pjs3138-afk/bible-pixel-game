@@ -1,6 +1,5 @@
 import { createEpisodePlayer } from '../play/engine.js';
 import { createModelPlacer } from '../scene/models-core.js';
-import { fruitTree } from '../scene/flora.js';
 import { makeSerpent } from '../scene/cast.js';
 import adamSheet from '../../assets/sprites/adam-td.png';
 import appleTree from '../../assets/models/apple-tree-ef0ba0.glb';
@@ -15,42 +14,38 @@ import mediumRock from '../../assets/models/medium-rock-e08405.glb';
  * Everything here is data for the shared episode player (play/engine.js);
  * a new episode copies this file and swaps map, sprites, spots and lines.
  */
+// 10 x 6 (series rule): start low on the left by the water, terraces climb to a
+// flat plateau at the back right where the tree stands; the event area is level.
 const levels = [
-  [1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 2, 1],
-  [1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 2, 1],
-  [0, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 1],
-  [0, 1, 1, 2, 2, 2, 2, 2, 2, 2, 1, 1],
-  [0, 0, 1, 2, 2, 2, 2, 2, 2, 1, 1, 0],
-  [0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0],
-  [0, 0, 0, 1, 1, 1, 1, 1, 1, 0, 0, 0],
-  [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  [1, 1, 1, 2, 2, 2, 2, 2, 2, 2],
+  [1, 1, 1, 2, 2, 2, 2, 2, 2, 2],
+  [0, 1, 1, 1, 2, 2, 2, 2, 2, 2],
+  [0, 0, 1, 1, 2, 2, 2, 2, 2, 1],
+  [0, 0, 0, 1, 1, 1, 1, 1, 1, 1],
+  [0, 0, 0, 0, 0, 1, 1, 1, 1, 1],
 ];
 const types = [
-  'gggGgggGGGgg',
-  'ggggggggGGgg',
-  'wggggddggggg',
-  'wgggdddggggg',
-  'wgggggdgggGg',
-  'wggggggggggg',
-  'wggggggggggg',
-  'wggGgggggggg',
+  'ggGggggGgg',
+  'gggggggggg',
+  'wgggdggggg',
+  'wggdddgggG',
+  'wgggggggGg',
+  'wggggggggg',
 ].map((r) => r.split(''));
 
-// Tree of knowledge stands on the line between these two tiles.
-const TREE = [[3, 5], [3, 6]];
+// Tree of knowledge on the plateau, back right.
+const TREE = [[1, 7]];
 const PROPS = [
   // [row, col, height, model]
-  [1, 0, 2.6, 'palmTree'], [6, 10, 2.3, 'palmTree'], [0, 11, 2.0, 'palmTree'],
-  [5, 2, 0.5, 'fernPlant'], [4, 9, 0.45, 'fernPlant'], [1, 4, 0.5, 'roundBush'], [7, 6, 0.45, 'fernPlant'], [2, 10, 0.4, 'roundBush'],
-  [6, 4, 0.3, 'mediumRock'],
+  [0, 0, 2.4, 'palmTree'], [5, 9, 2.2, 'palmTree'],
+  [4, 2, 0.5, 'fernPlant'], [0, 4, 0.5, 'roundBush'], [3, 9, 0.4, 'roundBush'], [5, 4, 0.45, 'fernPlant'],
+  [5, 6, 0.3, 'mediumRock'],
 ];
 
 function decorate({ THREE, scene, tiles, look, at, put }) {
   const { placeModel, ready } = createModelPlacer({ appleTree, palmTree, fernPlant, roundBush, mediumRock });
-  const treeSpot = at(3, 5, 0.5, 0);
+  const treeSpot = at(...TREE[0]);
   const tree = put(placeModel('appleTree', { height: 2.6 }), treeSpot, 0.6);
-  const life = fruitTree(look, { seed: 4, scale: 0.7, fruit: 0xf2cf55, fruitShade: 0xd6a62e, leaves: [0x2d5a30, 0x386b35, 0x548f40], fruitCount: 12 });
-  put(life, at(0, 8, 0.5, 0.4));
   for (const [r, c, h, k] of PROPS) put(placeModel(k, { height: h }), at(r, c, k === 'palmTree' ? 0 : 0.1, k === 'palmTree' ? 0 : -0.1), r + c);
 
   // Serpent coiled at the foot of the tree on its screen-right side (the player
@@ -74,8 +69,8 @@ function decorate({ THREE, scene, tiles, look, at, put }) {
 createEpisodePlayer({
   chapter: { book: '창세기 3장', place: '에덴동산' },
   map: { levels, types, step: 0.5 },
-  blocked: [...TREE, ...PROPS.map(([r, c]) => [r, c]), [0, 8]],
-  player: { sheet: adamSheet, aspect: 29 / 52, start: [6, 2], yaw: Math.PI * 0.75 },
+  blocked: [...TREE, ...PROPS.map(([r, c]) => [r, c])],
+  player: { sheet: adamSheet, aspect: 29 / 52, start: [3, 1], yaw: Math.PI * 0.75 },
   speakers: {
     serpent: { name: '뱀', portrait: 'serpent' },
     player: { name: '하와', portrait: 'player' },
@@ -89,7 +84,7 @@ createEpisodePlayer({
     {
       id: 'serpent',
       tiles: TREE,
-      stand: [[3, 4], [4, 5]], // left of the tree, the serpent is on the right
+      stand: [[1, 6], [2, 7]], // left of the tree, the serpent is on the right
       script: [
         { who: 'serpent', text: '하나님이 참으로 너희에게 동산 모든 나무의 열매를 먹지 말라 하시더냐?', ref: '창세기 3:1' },
         {
