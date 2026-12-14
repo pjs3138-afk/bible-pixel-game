@@ -20,6 +20,7 @@ export function createPlayUI(root) {
         <div class="foot"><span class="ref"></span><span class="next" aria-hidden="true">▼</span></div>
       </div></div>
       <div class="tail"><i></i></div>
+      <div class="cont" aria-hidden="true"><i></i></div>
       <div class="face"><img class="pimg" alt=""></div>
       <div class="name"></div>
     </div>`;
@@ -28,7 +29,7 @@ export function createPlayUI(root) {
       <div class="badge"><span class="book"></span><span class="place"></span></div>
       <div class="hint" hidden></div>
     </div>
-    <div class="talk" role="dialog" aria-live="polite">${slot('top')}${slot('bottom')}
+    <div class="talk follow next-b" role="dialog" aria-live="polite">${slot('top')}${slot('bottom')}
       <div class="narr" hidden><div class="line"></div><div class="foot"><span class="ref"></span><span class="next">▼</span></div></div>
     </div>
     <canvas class="pcanvas" width="48" height="48" hidden></canvas>
@@ -74,9 +75,23 @@ export function createPlayUI(root) {
     if (!anchorFn || s.n.hidden) return;
     const a = anchorFn();
     if (!a) return;
+    if (talk.classList.contains('follow')) follow(s, a);
+    else if (s.n.style.left) Object.assign(s.n.style, { left: '', top: '', right: '', bottom: '' });
     const r = s.bal.getBoundingClientRect();
     const x = Math.max(r.left + 40, Math.min(r.right - 60, a.x));
     s.tail.style.left = `${x - s.n.getBoundingClientRect().left}px`;
+  }
+
+  // 'follow' layout: the balloon sits right by its speaker on the map, above
+  // the head (others) or below the feet (heroine), kept inside the screen.
+  function follow(s, a) {
+    const top = s === slots.top, W = innerWidth, H = innerHeight;
+    const bw = s.bal.offsetWidth, bh = s.bal.offsetHeight, face = s.face.offsetWidth - 18, m = 12;
+    let x = a.x - bw * (top ? 0.62 : 0.38);
+    x = Math.max(m + (top ? 0 : face), Math.min(W - m - bw - (top ? face : 0), x));
+    let y = top ? a.y - 30 - bh : a.fy + 30;
+    y = Math.max(m + 20, Math.min(H - m - bh - 20, y));
+    Object.assign(s.n.style, { left: `${x}px`, top: `${y}px`, right: 'auto', bottom: 'auto' });
   }
 
   // side: 'top' | 'bottom'; no name = narration band
@@ -217,7 +232,8 @@ export function createPlayUI(root) {
         }
         done = n >= full.length;
         cur.next.style.visibility = done ? 'visible' : 'hidden';
-      }
+        cur.n.classList.toggle('ready', done);
+      } else if (cur) cur.n.classList.remove('ready');
       if (cur && cur !== narr && Math.floor(t * 10) !== Math.floor((t - 1 / 60) * 10)) placeTail(cur);
       if (portraitFn && Math.floor(t * 8) !== Math.floor((t - 1 / 60) * 8)) portraitFn();
     },
@@ -277,10 +293,10 @@ export const PLAY_CSS = `
       radial-gradient(circle at 80% 80%, rgba(120,110,95,0.18), transparent 50%),
       repeating-linear-gradient(17deg, rgba(0,0,0,0.025) 0 2px, transparent 2px 5px),
       #d8d4cb; }
-  .bal .line { font-size: 19px; line-height: 1.7; white-space: pre-wrap; word-break: keep-all; min-height: 3.2em; }
+  .bal .line { font-size: 21px; line-height: 1.7; white-space: pre-wrap; word-break: keep-all; min-height: 3.2em; }
   .bal .prompt { font-size: 14px; color: #6d6558; margin-bottom: 4px; }
   .bal .opts { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
-  .bal .opts li { font-size: 18px; line-height: 1.5; padding: 3px 10px 3px 40px; position: relative; word-break: keep-all; animation: optin 0.2s steps(3) both; }
+  .bal .opts li { font-size: 19px; line-height: 1.5; padding: 3px 10px 3px 40px; position: relative; word-break: keep-all; animation: optin 0.2s steps(3) both; }
   .bal .opts li .r { display: block; color: #7a7264; font-size: 13px; margin-left: 1.4em; }
   .bal .opts li.hot { background: linear-gradient(90deg, rgba(240,205,90,0.0), rgba(240,205,90,0.55) 12%, rgba(240,205,90,0.55) 88%, rgba(240,205,90,0)); }
   .bal .opts li.hot::before { content: ''; position: absolute; left: 4px; top: 10px; width: 30px; height: 12px;
@@ -305,9 +321,23 @@ export const PLAY_CSS = `
   .face .pimg, .face canvas { width: 100%; height: 100%; display: block; object-fit: cover; image-rendering: auto;
     clip-path: polygon(3% 2%, 97% 0, 100% 96%, 2% 100%); filter: drop-shadow(2px 3px 0 rgba(0,0,0,0.35)); }
   .face canvas { image-rendering: pixelated; }
-  .bal-slot .name { position: absolute; color: #f4efe2; font-size: 15px; letter-spacing: 0.05em; text-shadow: 0 0 3px #000, 1px 1px 0 #000; white-space: nowrap; }
-  .bal-slot.top .name { right: 4px; top: -22px; }
+  .bal-slot .name { position: absolute; color: #f4efe2; font-size: 16px; letter-spacing: 0.08em; text-shadow: 0 0 3px #000, 1px 1px 0 #000, -1px -1px 0 #000; white-space: nowrap; }
+  .bal-slot.top .name { right: -150px; top: 158px; width: 168px; text-align: right; }
   .bal-slot.bottom .name { left: -150px; bottom: -32px; width: 168px; text-align: right; }
+
+  /* "next" marker variants: default ▼ inside the balloon;
+     .next-b = gold arrow bobbing on the balloon's lower-right corner;
+     .next-c = small spinning gem at the bottom centre */
+  .cont { position: absolute; display: none; pointer-events: none; }
+  .talk.next-b .bal .next, .talk.next-c .bal .next { display: none; }
+  .talk.next-b .bal-slot.ready .cont, .talk.next-c .bal-slot.ready .cont { display: block; }
+  .talk.next-b .cont { right: 18px; bottom: -10px; width: 20px; height: 16px; background: #2a2521;
+    clip-path: polygon(0 0, 100% 0, 50% 100%); animation: bob 0.7s steps(2) infinite; }
+  .talk.next-b .cont i { position: absolute; left: 4px; top: 2px; width: 12px; height: 9px; background: #e8b730; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+  .talk.next-c .cont { left: 50%; bottom: -9px; width: 16px; height: 16px; margin-left: -8px; background: #2a2521; transform: rotate(45deg); animation: gem 1.2s steps(6) infinite; }
+  .talk.next-c .cont i { position: absolute; inset: 3px; background: linear-gradient(135deg, #fff2b0, #e0a823 60%, #9c6a12); }
+  @keyframes bob { 50% { transform: translateY(4px); } }
+  @keyframes gem { from { transform: rotate(45deg) scaleX(1); } 50% { transform: rotate(45deg) scaleX(0.3); } to { transform: rotate(45deg) scaleX(1); } }
 
   /* narration band */
   .narr { position: absolute; left: 50%; bottom: 24px; transform: translateX(-50%); width: min(90vw, 860px); pointer-events: auto; cursor: pointer;

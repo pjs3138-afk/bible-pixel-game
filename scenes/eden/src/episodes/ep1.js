@@ -51,7 +51,7 @@ createEpisodePlayer({
   npcs: [
     { id: 'adam', sheet: adamSheet, frames: 5, rows: 3, walkRows: [1, 0, 2, 0], aspect: 32 / 55, height: 1.3, tile: [4, 1], yaw: -Math.PI / 4 + 0.9 },
     // Coiled at the front right of the tree, facing left toward whoever comes along the path.
-    { id: 'serpent', sheet: serpentSheet, frames: 2, aspect: 42 / 44, height: 1.0, tile: [4, 8], offset: [-0.1, -0.3], fixedFrame: 0, mirror: true, shadow: 0.28 },
+    { id: 'serpent', sheet: serpentSheet, frames: 2, aspect: 45 / 50, height: 1.2, shade: false, tile: [4, 8], offset: [-0.1, -0.3], fixedFrame: 0, mirror: true, shadow: 0.28 },
   ],
   speakers: {
     serpent: { name: '뱀', img: serpentFace },

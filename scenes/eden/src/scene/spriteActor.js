@@ -12,7 +12,7 @@ import * as THREE from 'three';
  * update(camera, { moving, phase }) must run every frame after the unit's
  * position and `yaw` are set.
  */
-export function createSpriteActor(url, { frames = 4, height = 1.9, aspect = 23 / 50, shadow = 0.32, fixedFrame = null, mirror = false, rows = 1, walkRows = null } = {}) {
+export function createSpriteActor(url, { frames = 4, height = 1.9, aspect = 23 / 50, shadow = 0.32, fixedFrame = null, mirror = false, rows = 1, walkRows = null, shade = true } = {}) {
   const group = new THREE.Group();
   const tex = new THREE.TextureLoader().load(url);
   tex.magFilter = THREE.NearestFilter;
@@ -34,7 +34,7 @@ export function createSpriteActor(url, { frames = 4, height = 1.9, aspect = 23 /
   // as a sticker pasted over the render.
   const mat = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide });
   const quad = new THREE.Mesh(geo, mat);
-  quad.receiveShadow = true;
+  quad.receiveShadow = shade; // false: stays readable under tree shade
   group.add(quad);
 
   // Soft contact shadow so the flat unit sits on the tile.

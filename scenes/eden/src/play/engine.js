@@ -96,7 +96,7 @@ export function createEpisodePlayer(ep) {
   const decorated = ep.decorate(ctx); // { ready: Promise, spots: { id: Object3D }, update(t) }
 
   // ---- player ----------------------------------------------------------------
-  const actorOf = (d) => createSpriteActor(d.sheet, { frames: d.frames ?? 4, height: d.height ?? 1.05, aspect: d.aspect, shadow: d.shadow ?? 0.32, fixedFrame: d.fixedFrame ?? null, mirror: d.mirror ?? false, rows: d.rows ?? 1, walkRows: d.walkRows ?? null });
+  const actorOf = (d) => createSpriteActor(d.sheet, { frames: d.frames ?? 4, height: d.height ?? 1.05, aspect: d.aspect, shadow: d.shadow ?? 0.32, fixedFrame: d.fixedFrame ?? null, mirror: d.mirror ?? false, rows: d.rows ?? 1, walkRows: d.walkRows ?? null, shade: d.shade ?? true });
   const player = actorOf(ep.player);
   // Other people and creatures standing on the map (not walking yet).
   const npcs = {};
@@ -252,9 +252,11 @@ export function createEpisodePlayer(ep) {
     const a = who === 'player' ? { group: player.group, h: ep.player.height ?? 1.05 } : npcs[who] ? { group: npcs[who].group, h: npcs[who].height } : null;
     if (!a) return null;
     return () => {
+      anchorV.copy(a.group.position); anchorV.project(camera);
+      const fy = (1 - anchorV.y) / 2 * innerHeight; // feet
       anchorV.copy(a.group.position); anchorV.y += a.h * 1.05;
       anchorV.project(camera);
-      return { x: (anchorV.x + 1) / 2 * innerWidth, y: (1 - anchorV.y) / 2 * innerHeight };
+      return { x: (anchorV.x + 1) / 2 * innerWidth, y: (1 - anchorV.y) / 2 * innerHeight, fy };
     };
   }
   // Painted portrait image if the speaker has one, else a live render of the map figure.

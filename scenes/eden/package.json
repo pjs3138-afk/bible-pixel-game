@@ -17,5 +17,8 @@
     "three": "^0.187.0"
   },
   "type": "module",
-  "private": true
+  "private": true,
+  "devDependencies": {
+    "subset-font": "^2.10.0"
+  }
 }
