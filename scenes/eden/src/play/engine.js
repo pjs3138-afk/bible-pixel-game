@@ -332,5 +332,5 @@ export function createEpisodePlayer(ep) {
   (function loop() { step(performance.now() / 1000); requestAnimationFrame(loop); })();
 
   // QA hooks
-  window.__play = { walkTo, findPath, me, spots: ep.spots, ui };
+  window.__play = { walkTo, findPath, me, spots: ep.spots, ui, pickTile: (x, y) => pickTile({ clientX: x, clientY: y }), project: (r, c) => { const p = tiles.center(r, c); const v = new THREE.Vector3(p.x, p.y, p.z).project(camera); return [(v.x + 1) / 2 * canvas.clientWidth, (1 - v.y) / 2 * canvas.clientHeight]; } };
 }

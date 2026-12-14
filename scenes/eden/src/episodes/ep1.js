@@ -14,32 +14,33 @@ import mediumRock from '../../assets/models/medium-rock-e08405.glb';
  * Everything here is data for the shared episode player (play/engine.js);
  * a new episode copies this file and swaps map, sprites, spots and lines.
  */
-// 10 x 6 (series rule): start low on the left by the water, terraces climb to a
-// flat plateau at the back right where the tree stands; the event area is level.
+// 10 x 6 (series rule). JS's sketch (2026-12-14): the start by the water, the
+// walk along the middle and the event by the tree are all one level (1); only
+// the back edge rises, with a high corner behind the tree.
 const levels = [
-  [1, 1, 1, 2, 2, 2, 2, 2, 2, 2],
-  [1, 1, 1, 2, 2, 2, 2, 2, 2, 2],
-  [0, 1, 1, 1, 2, 2, 2, 2, 2, 2],
-  [0, 0, 1, 1, 2, 2, 2, 2, 2, 1],
-  [0, 0, 0, 1, 1, 1, 1, 1, 1, 1],
-  [0, 0, 0, 0, 0, 1, 1, 1, 1, 1],
+  [2, 2, 2, 2, 3, 3, 3, 3, 3, 3],
+  [1, 1, 1, 1, 2, 2, 2, 3, 3, 3],
+  [1, 1, 1, 1, 1, 1, 1, 2, 2, 2],
+  [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+  [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+  [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
 ];
 const types = [
   'ggGggggGgg',
   'gggggggggg',
-  'wgggdggggg',
-  'wggdddgggG',
+  'gggggdgggg',
+  'wggddddggG',
   'wgggggggGg',
   'wggggggggg',
 ].map((r) => r.split(''));
 
-// Tree of knowledge on the plateau, back right.
-const TREE = [[1, 7]];
+// Tree of knowledge at the right end of the flat walk, in front of the high corner.
+const TREE = [[3, 7]];
 const PROPS = [
   // [row, col, height, model]
-  [0, 0, 2.4, 'palmTree'], [5, 9, 2.2, 'palmTree'],
-  [4, 2, 0.5, 'fernPlant'], [0, 4, 0.5, 'roundBush'], [3, 9, 0.4, 'roundBush'], [5, 4, 0.45, 'fernPlant'],
-  [5, 6, 0.3, 'mediumRock'],
+  [0, 0, 2.4, 'palmTree'], [1, 9, 2.2, 'palmTree'],
+  [5, 2, 0.5, 'fernPlant'], [0, 4, 0.5, 'roundBush'], [2, 9, 0.4, 'roundBush'], [5, 5, 0.45, 'fernPlant'],
+  [5, 8, 0.3, 'mediumRock'],
 ];
 
 function decorate({ THREE, scene, tiles, look, at, put }) {
@@ -84,7 +85,7 @@ createEpisodePlayer({
     {
       id: 'serpent',
       tiles: TREE,
-      stand: [[1, 6], [2, 7]], // left of the tree, the serpent is on the right
+      stand: [[3, 6], [4, 7]], // left of the tree, the serpent is on the right
       script: [
         { who: 'serpent', text: '하나님이 참으로 너희에게 동산 모든 나무의 열매를 먹지 말라 하시더냐?', ref: '창세기 3:1' },
         {
