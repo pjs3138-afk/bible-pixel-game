@@ -55,7 +55,8 @@ export function createSpriteActor(url, { frames = 4, height = 1.9, aspect = 23 /
     let rel = actor.yaw - camAng;
     rel = Math.atan2(Math.sin(rel), Math.cos(rel));
     const a = Math.abs(rel) * (180 / Math.PI);
-    const frame = a < 22.5 ? 0 : a < 67.5 ? 1 : a < 135 ? 2 : 3;
+    // No three-quarter back frame yet: walking diagonally away (up the long side) uses the side frame.
+    const frame = a < 22.5 ? 0 : a < 67.5 ? 1 : a < 157.5 ? 2 : 3;
     // Front and back read the same both ways; only 3/4 and side mirror.
     const mirrored = rel < 0 && (frame === 1 || frame === 2);
     actor.frame = frame; actor.mirrored = mirrored;
