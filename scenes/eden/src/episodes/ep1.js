@@ -77,6 +77,8 @@ createEpisodePlayer({
     player: { name: '하와', portrait: 'player' },
   },
   decorate,
+  // Layout guide for the painted map (?guide=1): start, flat walk, tree tile.
+  guide: { start: [3, 1], tree: TREE, walk: [[3, 2], [3, 3], [3, 4], [3, 5], [3, 6], [2, 6], [4, 6], [4, 7], [2, 7], [4, 8], [3, 8]] },
   intro: [
     { text: '그런데 뱀은 여호와 하나님이 지으신 들짐승 중에 가장 간교하니라', ref: '창세기 3:1' },
     { hint: '동산 중앙의 나무로 가 보세요 (칸을 누르면 이동)' },

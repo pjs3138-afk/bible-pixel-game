@@ -29,9 +29,10 @@ export function createEpisodePlayer(ep) {
   const look = { mat: (hex, o = {}) => new THREE.MeshLambertMaterial({ color: hex, map: o.map ?? null }) };
   const mk = (map) => new THREE.MeshLambertMaterial({ map });
   const brick = brickTex(3);
+  const turf = [turfTex(7), turfTex(19, 0.25), dryTex(5)];
   const tiles = createTiles(look, {
     levels: L, types: T, step: STEP, base: -1.6, soilSplit: -1.6, bedDrop: 0.25, waterDrop: 0.08, lipColor: 0x3f5a26,
-    mats: { grass0: mk(turfTex(7)), grass1: mk(turfTex(19, 0.25)), dirt: mk(dryTex(5)), cliff: mk(brick), soil: mk(brick), bed: look.mat(0x203a36) },
+    mats: { grass0: mk(turf[0]), grass1: mk(turf[1]), dirt: mk(turf[2]), cliff: mk(brick), soil: mk(brick), bed: look.mat(0x203a36) },
   });
   const scene = new THREE.Scene();
   scene.add(tiles.group);
@@ -323,6 +324,43 @@ export function createEpisodePlayer(ep) {
     player.update(camera, { moving: me.moving, phase: t * 12 });
     renderer.render(scene, camera);
     ui.tick(t);
+  }
+  // ?guide=1: plain layout guide for painting a matching 2D map in GPT
+  // (flat colours, faint tile grid, coloured start / walk / tree tiles, no UI).
+  const GUIDE = new URLSearchParams(location.search).get('guide') === '1';
+  if (GUIDE) {
+    renderer.setPixelRatio(1); resize();
+    for (const o of [...scene.children]) if (o !== tiles.group && !o.isLight) o.visible = false;
+    tiles.group.traverse((m) => {
+      if (!m.isMesh || !m.material.map) return;
+      const map = m.material.map;
+      const color = map === brick ? 0xb08a5a : turf.includes(map) ? 0x8f9c78 : 0x3a78b0;
+      m.material = new THREE.MeshLambertMaterial({ color });
+    });
+    const g = ep.guide ?? {};
+    const mark = ([r, c], color) => {
+      const q = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.96), new THREE.MeshBasicMaterial({ color }));
+      q.rotation.x = -Math.PI / 2;
+      const p = tiles.center(r, c); q.position.set(p.x, p.y + 0.01, p.z);
+      scene.add(q);
+    };
+    for (const t of g.walk ?? []) mark(t, 0xe9dca0);
+    if (g.start) mark(g.start, 0x3d7fd6);
+    for (const t of g.tree ?? []) mark(t, 0xd64a3d);
+    const pts = [];
+    for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+      const p = tiles.center(r, c), y = p.y + 0.02, h = 0.5;
+      pts.push(p.x - h, y, p.z - h, p.x + h, y, p.z - h, p.x + h, y, p.z - h, p.x + h, y, p.z + h,
+        p.x + h, y, p.z + h, p.x - h, y, p.z + h, p.x - h, y, p.z + h, p.x - h, y, p.z - h);
+    }
+    const grid = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)),
+      new THREE.LineBasicMaterial({ color: 0x4a4a40, transparent: true, opacity: 0.45 }));
+    scene.add(grid);
+    document.querySelectorAll('.hud,.dlg').forEach((e) => { e.style.display = 'none'; });
+    document.body.style.background = '#ffffff';
+    renderer.render(scene, camera);
+    window.__guideReady = true;
+    return;
   }
   decorated.ready.then(() => {
     step(performance.now() / 1000);
