@@ -18,8 +18,19 @@ export function createEpisodePlayer(ep) {
   const ROWS = L.length, COLS = L[0].length, STEP = ep.map.step ?? 0.5;
 
   // ---- renderer: small render target, upscaled softly by the page ----------
-  const SOFT = 0.34;
+  const SOFT = ep.backdrop ? 1 : 0.34; // a painted backdrop is drawn crisp; 3D blocks are upscaled softly
   const canvas = document.getElementById('stage');
+  // Painted map (GPT) behind the transparent 3D canvas. It was aligned to the
+  // ?guide=1 render, so it is pinned to the same camera-space rectangle.
+  let backdrop = null;
+  if (ep.backdrop) {
+    backdrop = document.createElement('img');
+    backdrop.src = ep.backdrop.src;
+    backdrop.className = 'backdrop';
+    Object.assign(backdrop.style, { position: 'fixed', zIndex: 0, pointerEvents: 'none', imageRendering: 'auto' });
+    canvas.before(backdrop);
+    canvas.style.position = 'fixed'; canvas.style.zIndex = 1;
+  }
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(SOFT);
   renderer.shadowMap.enabled = true;
@@ -78,11 +89,23 @@ export function createEpisodePlayer(ep) {
   }
 
   // ---- episode decorations (trees, serpent, ...) ----------------------------
+  if (ep.backdrop) tiles.group.visible = false; // blocks stay for heights and picking only
   const ctx = { THREE, scene, tiles, look, at, put };
   const decorated = ep.decorate(ctx); // { ready: Promise, spots: { id: Object3D }, update(t) }
 
   // ---- player ----------------------------------------------------------------
-  const player = createSpriteActor(ep.player.sheet, { height: 1.05, aspect: ep.player.aspect, shadow: 0.2 });
+  const actorOf = (d) => createSpriteActor(d.sheet, { frames: d.frames ?? 4, height: d.height ?? 1.05, aspect: d.aspect, shadow: d.shadow ?? 0.2, fixedFrame: d.fixedFrame ?? null, mirror: d.mirror ?? false });
+  const player = actorOf(ep.player);
+  // Other people and creatures standing on the map (not walking yet).
+  const npcs = {};
+  for (const d of ep.npcs ?? []) {
+    const a = actorOf(d);
+    put(a.group, at(...d.tile, ...(d.offset ?? [0, 0])));
+    a.yaw = d.yaw ?? 0;
+    a.height = d.height ?? 1.05;
+    npcs[d.id] = a;
+    blocked.add(key(...d.tile));
+  }
   const me = { tile: [...ep.player.start], path: [], seg: 0, moving: false, onArrive: null };
   put(player.group, at(...me.tile));
   player.yaw = ep.player.yaw ?? Math.PI * 0.25;
@@ -101,6 +124,11 @@ export function createEpisodePlayer(ep) {
     const halfH = halfW * (h / w);
     Object.assign(camera, { left: -halfW, right: halfW, top: halfH * 1.08, bottom: -halfH * 1.22 });
     camera.updateProjectionMatrix();
+    if (backdrop) {
+      const f = ep.backdrop.frame, sx = w / (camera.right - camera.left), sy = h / (camera.top - camera.bottom);
+      Object.assign(backdrop.style, { left: `${(-f.halfW - camera.left) * sx}px`, top: `${(camera.top - f.top) * sy}px`,
+        width: `${2 * f.halfW * sx}px`, height: `${(f.top - f.bottom) * sy}px` });
+    }
   }
   window.addEventListener('resize', resize);
   resize();
@@ -152,7 +180,7 @@ export function createEpisodePlayer(ep) {
   }
   function pickSpot() {
     for (const s of ep.spots) {
-      const obj = decorated.spots[s.id];
+      const obj = decorated.spots?.[s.id] ?? npcs[s.id]?.group;
       if (!s.done && obj && ray.intersectObjects([].concat(obj), true).length) return s;
     }
     return null;
@@ -176,8 +204,9 @@ export function createEpisodePlayer(ep) {
   const tmp = new THREE.Vector3();
   function drawPortrait(who) {
     if (!who) return;
-    if (who === 'player') tmp.copy(player.group.position).add(new THREE.Vector3(0, 0.78, 0));
-    else decorated.portraitTarget(who, tmp);
+    if (npcs[who]) { tmp.copy(npcs[who].group.position); tmp.y += npcs[who].height * 0.75; }
+    else if (who === 'player') tmp.copy(player.group.position).add(new THREE.Vector3(0, 0.78, 0));
+    else decorated.portraitTarget?.(who, tmp);
     portraitCam.position.copy(tmp).addScaledVector(camDir, who === 'player' ? 2.2 : 2.6);
     portraitCam.position.y -= who === 'player' ? 0.35 : 0.15;
     portraitCam.lookAt(tmp);
@@ -201,7 +230,7 @@ export function createEpisodePlayer(ep) {
       if (s.choice) {
         for (;;) {
           const sp = speakers[s.choice.who];
-          const pick = await ui.choose({ ...s.choice, speaker: sp, onPortrait: () => drawPortrait(sp?.portrait) });
+          const pick = await ui.choose({ ...s.choice, speaker: sp, onPortrait: portraitFn(sp) });
           const opt = s.choice.options[pick];
           if (opt.reply) await runLines(opt.reply);
           if (opt.correct) break;
@@ -213,12 +242,18 @@ export function createEpisodePlayer(ep) {
     ui.hideDialogue();
     busy = false;
   }
+  // Painted portrait image if the speaker has one, else a live render of the map figure.
+  function portraitFn(sp) {
+    if (!sp) return null;
+    if (sp.img) return () => ui.portraitImage(sp.img);
+    return () => { ui.portraitImage(null); drawPortrait(sp.portrait); };
+  }
   async function runLines(lines) {
     for (const s of lines) {
       if (s.end) { await ui.endCard(s.end); continue; }
       if ('hint' in s) { ui.setHint(s.hint); continue; }
       const sp = s.who ? speakers[s.who] : null;
-      await ui.say({ name: sp?.name, text: s.text, ref: s.ref, onPortrait: sp ? () => drawPortrait(sp.portrait) : null });
+      await ui.say({ name: sp?.name, text: s.text, ref: s.ref, onPortrait: portraitFn(sp) });
     }
   }
 
@@ -314,7 +349,8 @@ export function createEpisodePlayer(ep) {
     const next = ep.spots.find((s) => !s.done);
     arrow.visible = !!next && !busy;
     if (next) {
-      decorated.arrowAnchor(next.id, tmp);
+      if (decorated.arrowAnchor) decorated.arrowAnchor(next.id, tmp);
+      else { const n = npcs[next.id]; tmp.copy(n.group.position); tmp.y += n.height + 0.15; }
       arrow.position.set(tmp.x, tmp.y + 0.15 + Math.abs(Math.sin(t * 3)) * 0.18, tmp.z);
       arrow.quaternion.copy(camera.quaternion);
     }
@@ -322,6 +358,7 @@ export function createEpisodePlayer(ep) {
     tiles.update(t);
     decorated.update?.(t);
     player.update(camera, { moving: me.moving, phase: t * 12 });
+    for (const a of Object.values(npcs)) a.update(camera);
     renderer.render(scene, camera);
     ui.tick(t);
   }
@@ -330,6 +367,7 @@ export function createEpisodePlayer(ep) {
   const GUIDE = new URLSearchParams(location.search).get('guide') === '1';
   if (GUIDE) {
     renderer.setPixelRatio(1); resize();
+    backdrop?.remove(); tiles.group.visible = true;
     for (const o of [...scene.children]) if (o !== tiles.group && !o.isLight) o.visible = false;
     tiles.group.traverse((m) => {
       if (!m.isMesh || !m.material.map) return;

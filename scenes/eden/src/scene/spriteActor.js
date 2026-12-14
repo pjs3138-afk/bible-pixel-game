@@ -12,7 +12,7 @@ import * as THREE from 'three';
  * update(camera, { moving, phase }) must run every frame after the unit's
  * position and `yaw` are set.
  */
-export function createSpriteActor(url, { frames = 4, height = 1.9, aspect = 23 / 50, shadow = 0.32 } = {}) {
+export function createSpriteActor(url, { frames = 4, height = 1.9, aspect = 23 / 50, shadow = 0.32, fixedFrame = null, mirror = false } = {}) {
   const group = new THREE.Group();
   const tex = new THREE.TextureLoader().load(url);
   tex.magFilter = THREE.NearestFilter;
@@ -55,10 +55,18 @@ export function createSpriteActor(url, { frames = 4, height = 1.9, aspect = 23 /
     let rel = actor.yaw - camAng;
     rel = Math.atan2(Math.sin(rel), Math.cos(rel));
     const a = Math.abs(rel) * (180 / Math.PI);
-    // No three-quarter back frame yet: walking diagonally away (up the long side) uses the side frame.
-    const frame = a < 22.5 ? 0 : a < 67.5 ? 1 : a < 157.5 ? 2 : 3;
-    // Front and back read the same both ways; only 3/4 and side mirror.
-    const mirrored = rel < 0 && (frame === 1 || frame === 2);
+    let frame, mirrored;
+    if (fixedFrame !== null) { frame = fixedFrame; mirrored = mirror; }
+    else if (frames === 5) {
+      // front, front 3/4, side, back 3/4, back (right-facing; left = mirrored)
+      frame = a < 22.5 ? 0 : a < 67.5 ? 1 : a < 112.5 ? 2 : a < 157.5 ? 3 : 4;
+      mirrored = rel < 0 && frame >= 1 && frame <= 3;
+    } else {
+      // 4-frame sheets have no back 3/4: walking diagonally away uses the side frame.
+      frame = a < 22.5 ? 0 : a < 67.5 ? 1 : a < 157.5 ? 2 : 3;
+      // Front and back read the same both ways; only 3/4 and side mirror.
+      mirrored = rel < 0 && (frame === 1 || frame === 2);
+    }
     actor.frame = frame; actor.mirrored = mirrored;
     tex.repeat.x = (mirrored ? -1 : 1) / frames;
     tex.offset.x = (mirrored ? frame + 1 : frame) / frames;

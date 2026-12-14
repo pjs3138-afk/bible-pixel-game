@@ -19,7 +19,7 @@ export function createPlayUI(root) {
         <ol class="opts" hidden></ol>
         <div class="ref"></div>
       </div>
-      <div class="portrait"><canvas width="48" height="48"></canvas><div class="plate"></div></div>
+      <div class="portrait"><canvas width="48" height="48"></canvas><img class="pimg" alt="" hidden><div class="plate"></div></div>
       <div class="next" aria-hidden="true">▼</div>
     </div>
     <div class="endcard" hidden><div class="t"></div><div class="s">다시 하려면 새로고침</div></div>`);
@@ -27,7 +27,7 @@ export function createPlayUI(root) {
   const el = {
     book: $('.book'), place: $('.place'), hint: $('.hint'), dlg: $('.dlg'), who: $('.who'), line: $('.line'),
     prompt: $('.prompt'), opts: $('.opts'), ref: $('.ref'), portrait: $('.portrait'), portraitCanvas: $('.portrait canvas'),
-    plate: $('.portrait .plate'), next: $('.next'), end: $('.endcard'), endT: $('.endcard .t'),
+    plate: $('.portrait .plate'), pimg: $('.portrait .pimg'), next: $('.next'), end: $('.endcard'), endT: $('.endcard .t'),
   };
 
   const CPS = 24; // typed characters per second
@@ -110,6 +110,11 @@ export function createPlayUI(root) {
       mode = 'end';
       return new Promise(() => {});
     },
+    /** Show a painted portrait (url) instead of the live canvas; null switches back. */
+    portraitImage(url) {
+      el.pimg.hidden = !url; el.portraitCanvas.style.display = url ? 'none' : '';
+      if (url && el.pimg.getAttribute('src') !== url) el.pimg.src = url;
+    },
     hideDialogue() { el.dlg.hidden = true; portraitFn = null; },
     tick(t) {
       if (mode === 'say') {
@@ -151,6 +156,7 @@ export const PLAY_CSS = `
   .dlg .opts li.hot::before { content: '☞'; position: absolute; left: 8px; top: 6px; color: #f2cf55; font-size: 18px; animation: nudge 0.6s steps(2) infinite; }
   .dlg .portrait { flex: 0 0 120px; display: flex; flex-direction: column; gap: 6px; }
   .dlg .portrait canvas { width: 120px; height: 120px; display: block; image-rendering: pixelated; border: 3px solid #a8781e; box-shadow: 0 0 0 2px #1c1a17; background: #3f3a33; box-sizing: border-box; }
+  .dlg .portrait .pimg { width: 120px; height: 120px; display: block; image-rendering: pixelated; border: 3px solid #a8781e; box-shadow: 0 0 0 2px #1c1a17; box-sizing: border-box; object-fit: cover; }
   .dlg .portrait .plate { text-align: center; color: #f2cf55; font-size: 14px; }
   .dlg .next { position: absolute; right: 150px; bottom: 8px; color: #f2cf55; font-size: 14px; animation: blink 0.9s steps(2) infinite; }
   .dlg.narration .next { right: 14px; }
@@ -163,7 +169,7 @@ export const PLAY_CSS = `
   @keyframes nudge { 50% { transform: translateX(3px); } }
   @media (max-width: 620px) {
     .dlg { min-height: 120px; gap: 10px; padding: 10px; }
-    .dlg .portrait { flex-basis: 76px; } .dlg .portrait canvas { width: 76px; height: 76px; }
+    .dlg .portrait { flex-basis: 76px; } .dlg .portrait canvas, .dlg .portrait .pimg { width: 76px; height: 76px; }
     .dlg .who, .dlg .line { font-size: 16px; } .dlg .opts li { font-size: 14px; }
     .dlg .next { right: 100px; }
   }

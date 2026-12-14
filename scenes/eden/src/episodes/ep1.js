@@ -1,12 +1,11 @@
 import { createEpisodePlayer } from '../play/engine.js';
-import { createModelPlacer } from '../scene/models-core.js';
-import { makeSerpent } from '../scene/cast.js';
-import adamSheet from '../../assets/sprites/adam-td.png';
-import appleTree from '../../assets/models/apple-tree-ef0ba0.glb';
-import palmTree from '../../assets/models/palm-tree-a307da.glb';
-import fernPlant from '../../assets/models/fern-plant-1559b8.glb';
-import roundBush from '../../assets/models/round-bush-cd2ac0.glb';
-import mediumRock from '../../assets/models/medium-rock-e08405.glb';
+import eveSheet from '../../assets/sprites/eve-5.png';
+import adamSheet from '../../assets/sprites/adam-5.png';
+import serpentSheet from '../../assets/sprites/serpent-2.png';
+import mapImage from '../../assets/maps/ep1-map.png';
+import adamFace from '../../assets/portraits/adam.png';
+import eveFace from '../../assets/portraits/eve.png';
+import serpentFace from '../../assets/portraits/serpent.png';
 
 /**
  * Episode 1 (Genesis 3:1-7), first beat: walk to the tree in the middle of the
@@ -36,47 +35,30 @@ const types = [
 
 // Tree of knowledge at the right end of the flat walk, in front of the high corner.
 const TREE = [[3, 7]];
-const PROPS = [
-  // [row, col, height, model]
-  [0, 0, 2.4, 'palmTree'], [1, 9, 2.2, 'palmTree'],
-  [5, 2, 0.5, 'fernPlant'], [0, 4, 0.5, 'roundBush'], [2, 9, 0.4, 'roundBush'], [5, 5, 0.45, 'fernPlant'],
-  [5, 8, 0.3, 'mediumRock'],
-];
-
-function decorate({ THREE, scene, tiles, look, at, put }) {
-  const { placeModel, ready } = createModelPlacer({ appleTree, palmTree, fernPlant, roundBush, mediumRock });
-  const treeSpot = at(...TREE[0]);
-  const tree = put(placeModel('appleTree', { height: 2.6 }), treeSpot, 0.6);
-  for (const [r, c, h, k] of PROPS) put(placeModel(k, { height: h }), at(r, c, k === 'palmTree' ? 0 : 0.1, k === 'palmTree' ? 0 : -0.1), r + c);
-
-  // Serpent coiled at the foot of the tree on its screen-right side (the player
-  // arrives on the left, so neither hides the other), head raised toward the player.
-  const serpent = makeSerpent(look, { length: 2.4, radius: 0.07 });
-  serpent.scale.setScalar(1.8);
-  put(serpent, [treeSpot[0] + 0.3, treeSpot[1] + 0.3], -Math.PI / 4);
-  return {
-    ready: ready(),
-    spots: { serpent: [serpent, tree] },
-    // Click targets: the serpent or the tree itself.
-    portraitTarget(who, out) { serpent.userData.head.getWorldPosition(out); out.y += 0.05; },
-    arrowAnchor(id, out) { serpent.userData.head.getWorldPosition(out); out.y += 0.35; },
-    update(t) {
-      // Slow breathing sway of the raised head.
-      serpent.userData.lay(serpent.userData.coil(0.9 + Math.sin(t * 1.6) * 0.04), Math.max(0, Math.sin(t * 2.3)) * 0.8);
-    },
-  };
-}
+// The painted map (GPT, aligned to the ?guide=1 render) carries the trees and
+// plants. Its back terraces do not match the block heights exactly, so only
+// the flat level-1 ground is walkable.
+const HIGH = [];
+levels.forEach((row, r) => row.forEach((lv, c) => { if (lv >= 2) HIGH.push([r, c]); }));
 
 createEpisodePlayer({
   chapter: { book: '창세기 3장', place: '에덴동산' },
   map: { levels, types, step: 0.5 },
-  blocked: [...TREE, ...PROPS.map(([r, c]) => [r, c])],
-  player: { sheet: adamSheet, aspect: 29 / 52, start: [3, 1], yaw: Math.PI * 0.75 },
+  // Camera-space rectangle of the 1536 x 1024 guide render the map was painted over.
+  backdrop: { src: mapImage, frame: { halfW: 8.55, top: 6.156, bottom: -6.954 } },
+  blocked: [...TREE, ...HIGH],
+  player: { sheet: eveSheet, frames: 5, aspect: 32 / 50, height: 1.0, start: [3, 1], yaw: -Math.PI / 4 + 0.9 },
+  npcs: [
+    { id: 'adam', sheet: adamSheet, frames: 5, aspect: 27 / 50, height: 1.05, tile: [4, 1], yaw: -Math.PI / 4 + 0.9 },
+    // Coiled at the front right of the tree, facing left toward whoever comes along the path.
+    { id: 'serpent', sheet: serpentSheet, frames: 2, aspect: 37 / 40, height: 0.75, tile: [4, 8], offset: [-0.1, -0.3], fixedFrame: 0, mirror: true, shadow: 0.28 },
+  ],
   speakers: {
-    serpent: { name: '뱀', portrait: 'serpent' },
-    player: { name: '하와', portrait: 'player' },
+    serpent: { name: '뱀', img: serpentFace },
+    player: { name: '하와', img: eveFace },
+    adam: { name: '아담', img: adamFace },
   },
-  decorate,
+  decorate: () => ({ ready: Promise.resolve() }),
   // Layout guide for the painted map (?guide=1): start, flat walk, tree tile.
   guide: { start: [3, 1], tree: TREE, walk: [[3, 2], [3, 3], [3, 4], [3, 5], [3, 6], [2, 6], [4, 6], [4, 7], [2, 7], [4, 8], [3, 8]] },
   intro: [
@@ -87,7 +69,7 @@ createEpisodePlayer({
     {
       id: 'serpent',
       tiles: TREE,
-      stand: [[3, 6], [4, 7]], // left of the tree, the serpent is on the right
+      stand: [[4, 7], [3, 6]], // left of the tree, the serpent is on the right
       script: [
         { who: 'serpent', text: '하나님이 참으로 너희에게 동산 모든 나무의 열매를 먹지 말라 하시더냐?', ref: '창세기 3:1' },
         {
