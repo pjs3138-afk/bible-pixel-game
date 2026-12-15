@@ -7,6 +7,8 @@
  *    and a bottom dialogue window with a framed portrait and a name tab
  * Genre conventions only; no frame art, fonts or pictures from any particular game.
  */
+import { ambientFx } from './ambient.js';
+
 export const MOVE = 4;
 // world units per sprite-sheet pixel (Adam: 1.3 units tall over a 110 px frame, the 2x sheets of 2026-12-15)
 const TEXEL = 1.3 / 110;
@@ -25,7 +27,7 @@ const TERRAIN = { g: '풀밭', G: '풀밭', d: '흙길', w: '물', p: '길' };
  *  2. closing it plays a short "stage start" banner, then the heroine can be moved
  *  3. after the event: a result window with a short explanation and a lesson (replaces the end card)
  */
-export function tacticsLook({ map, sheets = {}, faces = {}, zoom = 1.4, opening = null, lesson = null }) {
+export function tacticsLook({ map, sheets = {}, faces = {}, zoom = 1.4, opening = null, lesson = null, fx = null }) {
   return (ep) => {
     // sheets: { id: { sheet, w, h } } (frame size in sheet px); without one the episode's own sheet is kept
     const sheetOf = (id, d) => {
@@ -52,8 +54,9 @@ export function tacticsLook({ map, sheets = {}, faces = {}, zoom = 1.4, opening 
       extend: (api) => {
         const x = extend(api, { faces, speakers });
         flow(api, { opening, lesson, chapter: ep.chapter });
+        const amb = fx ? ambientFx(api, fx) : null; // water glints, sun rays (fx: { water, rays })
         return {
-          frame: (t) => { dist = x.frame(t) ?? dist; },
+          frame: (t) => { dist = x.frame(t) ?? dist; amb?.frame(t); },
           introDone: () => api.ui.hideDialogue(), // map phase: windows instead of the narration band
         };
       },
@@ -368,7 +371,7 @@ export const TACTICS_CSS = `
     padding: 6px 22px; cursor: pointer; }
   .tx-btn:hover { background: #ffe58c; }
   body.tx-opening .tx-map, body.tx-opening .hud, body.tx-ended .tx-map, body.tx-ended .hud { visibility: hidden; }
-  body.tx-opening .backdrop, body.tx-opening #stage { filter: brightness(.55) saturate(.8); }
+  body.tx-opening .backdrop, body.tx-opening #stage, body.tx-opening .fx-layer { filter: brightness(.55) saturate(.8); }
   body .backdrop, body #stage { transition: filter .5s steps(5); }
   .tx-stage { position: fixed; inset: 0; z-index: 19; display: flex; align-items: center; justify-content: center; pointer-events: all; }
   .tx-stage[hidden] { display: none; }

@@ -11,9 +11,10 @@ to a grid of DOWN x DOWN pixel dots with a limited palette, shown with
 NEAREST so each dot stays a hard square.
 """
 import argparse
+from collections import deque
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image
 
 
 def board(mask):
@@ -30,7 +31,8 @@ def main():
     ap.add_argument('--colors', type=int, default=96)
     ap.add_argument('--sat', type=float, default=1.0)
     ap.add_argument('--bright', type=float, default=1.0)
-    ap.add_argument('--tol', type=int, default=28, help='distance from the background colour that counts as board')
+    ap.add_argument('--tol', type=int, default=28, help='distance from the background colour that counts as board (fitting)')
+    ap.add_argument('--bgtol', type=int, default=7, help='distance from the background colour that is cut out (only where connected to the border)')
     o = ap.parse_args()
 
     src = Image.open(o.src).convert('RGB')
@@ -51,10 +53,15 @@ def main():
     lo = fit.resize((lw, lh), Image.BOX)
     arr = np.asarray(lo).astype(np.float32) / 255
     # background = near-bg pixels connected to the image border (dark shadow inside the board stays)
-    near = Image.fromarray(((np.abs(arr * 255 - bg).max(2) <= o.tol) * 255).astype(np.uint8))
-    for xy in ((0, 0), (lw - 1, 0), (0, lh - 1), (lw - 1, lh - 1)):
-        ImageDraw.floodfill(near, xy, 128)
-    alpha = np.asarray(near) != 128
+    near = np.abs(arr * 255 - bg).max(2) <= o.bgtol
+    outside = np.zeros_like(near)
+    todo = deque((y, x) for y in (0, lh - 1) for x in (0, lw - 1))
+    while todo:
+        y, x = todo.pop()
+        if 0 <= y < lh and 0 <= x < lw and near[y, x] and not outside[y, x]:
+            outside[y, x] = True
+            todo.extend(((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)))
+    alpha = ~outside
     lum = (arr @ np.array([0.3, 0.59, 0.11], np.float32))[..., None]
     arr = np.clip(lum + (arr - lum) * o.sat, 0, 1)
     arr = np.clip(arr * o.bright, 0, 1)

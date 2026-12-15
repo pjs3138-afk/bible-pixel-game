@@ -16,6 +16,8 @@ globalThis.__episodeOverride = tacticsLook({
   },
   // portraits: the original illustrations from ep1.js (JS 2026-12-15), not pixelated
   zoom: 1.4,
+  // effects over the map picture (sample for JS 2026-12-15); fx: null turns them off, ?fx=0 in the URL too
+  fx: { water: true, rays: true },
   // Episode flow text (JS sketch 2026-12-15). Verse: 개역개정 창세기 3:1. Explanation and lesson need JS's review.
   opening: {
     title: '뱀의 질문',
