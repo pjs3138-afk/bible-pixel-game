@@ -158,7 +158,13 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:Batang,serif}
   .tx-tname { color: #f2d470; font-size: 22px; }
 
   /* chapter badge and goal: top centre */
-  body.tactics .hud { left: 50%; top: 24px; transform: translateX(-50%); align-items: center; z-index: 3; }
+  body.tactics .hud { left: 0; right: 0; top: 24px; align-items: center; z-index: 3; }
+  /* goal line sits bottom centre on the map screen, clear of the side windows; hidden while someone talks */
+  body.tactics .hud .hint { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); white-space: nowrap; max-width: calc(100vw - 720px); overflow: hidden; text-overflow: ellipsis; }
+  body.talking .hud .hint { display: none; }
+  /* smaller screens: shrink every window evenly */
+  @media (max-width: 1300px), (max-height: 860px) { body.tactics .tx-map, body.tactics .hud, body.tactics .talk, body.tactics .tx-veil { zoom: .82; } }
+  @media (max-width: 1000px), (max-height: 700px) { body.tactics .tx-map, body.tactics .hud, body.tactics .talk, body.tactics .tx-veil { zoom: .66; } }
   body.tactics .badge { position: relative; padding: 6px 24px; font-family: G11, Batang, sans-serif; font-size: 22px; }
   body.tactics .badge .book { color: #f2d470; }
   body.tactics .hint { position: relative; font-family: G9, G11, sans-serif; font-size: 18px; padding: 6px 16px; color: #e6dfc8; box-shadow: 0 0 0 3px var(--ink); }
