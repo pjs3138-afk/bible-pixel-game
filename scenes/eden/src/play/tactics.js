@@ -8,9 +8,13 @@
  * Genre conventions only; no frame art, fonts or pictures from any particular game.
  */
 export const MOVE = 4;
-// world units per sprite-sheet pixel (Adam: 1.3 units tall over a 55 px frame)
-const TEXEL = 1.3 / 55;
+// world units per sprite-sheet pixel (Adam: 1.3 units tall over a 110 px frame, the 2x sheets of 2026-12-15)
+const TEXEL = 1.3 / 110;
 const texel = (d, framePx) => ({ ...d, height: framePx * TEXEL });
+// The canvas renders at RS buffer pixels per CSS pixel: the screen's own ratio on retina, and 2x
+// (then smoothly halved by the browser) on ordinary screens, so a sheet pixel always covers a whole
+// number of buffer pixels without the camera jumping between 1x and 2x sprite sizes.
+const RS = Math.max(2, globalThis.devicePixelRatio || 1);
 
 const TERRAIN = { g: '풀밭', G: '풀밭', d: '흙길', w: '물', p: '길' };
 
@@ -23,19 +27,24 @@ const TERRAIN = { g: '풀밭', G: '풀밭', d: '흙길', w: '물', p: '길' };
  */
 export function tacticsLook({ map, sheets = {}, faces = {}, zoom = 1.4, opening = null, lesson = null }) {
   return (ep) => {
-    const sheetOf = (id, d) => (sheets[id] ? { ...d, sheet: sheets[id] } : d);
+    // sheets: { id: { sheet, w, h } } (frame size in sheet px); without one the episode's own sheet is kept
+    const sheetOf = (id, d) => {
+      const n = sheets[id];
+      return n ? texel({ ...d, sheet: n.sheet, aspect: n.w / n.h }, n.h) : texel(d, (id === 'serpent' ? 50 : 55) * 2);
+    };
     const speakers = Object.fromEntries(Object.entries(ep.speakers).map(([k, v]) => [k, faces[k] ? { ...v, img: faces[k] } : v]));
     let dist = new Map();
     const k = (r, c) => `${r},${c}`;
     return {
       ...ep,
-      backdrop: { ...ep.backdrop, src: map, rendering: 'pixelated' },
+      backdrop: { ...ep.backdrop, src: map, rendering: 'pixelated', spriteScale: RS },
       // Sprites stay crisp only when one sheet pixel covers a whole number of screen pixels:
       // give every sprite the same world size per sheet pixel (Adam's), then snap the zoom
-      // so that size lands on 3 (or 2 / 4) screen pixels for the current window.
-      view: { zoom: (pxPerUnit) => { const k = Math.max(2, Math.round(pxPerUnit * zoom * TEXEL)); return k / (TEXEL * pxPerUnit); } },
-      player: texel(sheetOf('player', ep.player), 55),
-      npcs: ep.npcs.map((n) => texel(sheetOf(n.id, n), n.id === 'serpent' ? 50 : 55)),
+      // so that size lands on a whole number of device pixels for the current window.
+      // (Very small windows, under 3/4 buffer pixel per sheet pixel, keep the asked zoom and filter smoothly.)
+      view: { zoom: (pxPerUnit) => { const d = pxPerUnit * RS * TEXEL, t = zoom * d; return t < 0.75 ? zoom : Math.max(1, Math.round(t)) / d; } },
+      player: sheetOf('player', ep.player),
+      npcs: ep.npcs.map((n) => sheetOf(n.id, n)),
       speakers,
       // the opening window carries the verse, so the narration line is not repeated
       intro: opening ? ep.intro.filter((l) => 'hint' in l) : ep.intro,
@@ -60,7 +69,11 @@ function extend(api, { faces }) {
   // Sprites lean back to face the camera's 30-degree pitch, so a sheet pixel is as tall as it is
   // wide on screen (upright quads squash rows to 0.87 and drop eye pixels).
   const pitch = Math.asin(camera.position.y / camera.position.length());
-  for (const a of [player, ...Object.values(api.npcs)]) { a.quad.rotation.order = 'YXZ'; a.quad.rotation.x = -pitch; }
+  for (const a of [player, ...Object.values(api.npcs)]) {
+    a.quad.rotation.order = 'YXZ'; a.quad.rotation.x = -pitch;
+    const tex = a.quad.material.map; tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true; // shrinking: average, never drop eye pixels
+  }
+  canvas.style.imageRendering = 'auto'; // the 2x buffer is halved smoothly on ordinary screens
 
   // ---- map overlays ----------------------------------------------------------
   const center = (r, c) => tiles.center(r, c);

@@ -1,9 +1,18 @@
 import { tacticsLook } from '../play/tactics.js';
 import map from '../../assets/maps/ep1-map-tactics.png';
+import eveHi from '../../assets/sprites/eve-5walk-hi.png';
+import adamHi from '../../assets/sprites/adam-5walk-hi.png';
+import serpentHi from '../../assets/sprites/serpent-2-hi.png';
 
 globalThis.__episodeOverride = tacticsLook({
   map,
-  // sprites: the original sheets (their soft outline is deliberate; a hard black ring hid face detail)
+  // sprites: the 2x sheets JS drew on 2026-12-15 (v6 prompts), cut by tools/sheet_3x5.py --height 110 and
+  // tools/sprite_from_sheet.py --frames 2 --height 100; w x h = one frame in sheet pixels
+  sheets: {
+    player: { sheet: eveHi, w: 81, h: 110 },
+    adam: { sheet: adamHi, w: 65, h: 110 },
+    serpent: { sheet: serpentHi, w: 92, h: 104 },
+  },
   // portraits: the original illustrations from ep1.js (JS 2026-12-15), not pixelated
   zoom: 1.4,
   // Episode flow text (JS sketch 2026-12-15). Verse: 개역개정 창세기 3:1. Explanation and lesson need JS's review.
