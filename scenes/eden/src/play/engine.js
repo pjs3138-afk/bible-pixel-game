@@ -14,6 +14,8 @@ import { createPlayUI } from './ui.js';
  * decorations, the player sprite, and the scripts. See episodes/ep1.js.
  */
 export function createEpisodePlayer(ep) {
+  // A look variant (e.g. episodes/ep1-tactics.js) may restyle the same episode data.
+  if (globalThis.__episodeOverride) ep = globalThis.__episodeOverride(ep);
   const { levels: L, types: T } = ep.map;
   const ROWS = L.length, COLS = L[0].length, STEP = ep.map.step ?? 0.5;
 
@@ -29,7 +31,7 @@ export function createEpisodePlayer(ep) {
     backdrop = document.createElement('img');
     backdrop.src = ep.backdrop.src;
     backdrop.className = 'backdrop';
-    Object.assign(backdrop.style, { position: 'fixed', zIndex: 0, pointerEvents: 'none', imageRendering: 'auto' });
+    Object.assign(backdrop.style, { position: 'fixed', zIndex: 0, pointerEvents: 'none', imageRendering: ep.backdrop.rendering ?? 'auto' });
     canvas.before(backdrop);
     canvas.style.position = 'fixed'; canvas.style.zIndex = 1;
   }
@@ -122,7 +124,7 @@ export function createEpisodePlayer(ep) {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     renderer.setSize(w, h, false);
     // Fit the whole board; leave the bottom quarter for the dialogue window.
-    const halfW = Math.max(0.85 * COLS, 0.95 * ROWS * (w / h));
+    const halfW = Math.max(0.85 * COLS, 0.95 * ROWS * (w / h)) / (ep.view?.zoom ?? 1);
     const halfH = halfW * (h / w);
     Object.assign(camera, { left: -halfW, right: halfW, top: halfH * 1.08, bottom: -halfH * 1.22 });
     camera.updateProjectionMatrix();
@@ -354,7 +356,7 @@ export function createEpisodePlayer(ep) {
       if (dest) walkTo(dest, () => trigger(spot));
       return;
     }
-    if (t) walkTo(t);
+    if (t && (!ep.canWalk || ep.canWalk(me.tile, t))) walkTo(t);
   }
   canvas.addEventListener('pointermove', (ev) => {
     const t = busy ? null : pickTile(ev);
@@ -400,6 +402,7 @@ export function createEpisodePlayer(ep) {
     decorated.update?.(t);
     player.update(camera, { moving: me.moving, phase: t * 12 });
     for (const a of Object.values(npcs)) a.update(camera);
+    ext?.frame?.(t);
     renderer.render(scene, camera);
     ui.tick(t);
   }
@@ -441,10 +444,12 @@ export function createEpisodePlayer(ep) {
     window.__guideReady = true;
     return;
   }
+  // Look variants add their own map overlays and panels through this hook.
+  const ext = ep.extend?.({ THREE, scene, camera, canvas, tiles, levels: L, types: T, rows: ROWS, cols: COLS, me, player, npcs, ui, findPath, walkable, pickTile, trigger, approach, spots: ep.spots, isBusy: () => busy || me.moving, inScript: () => busy, hover, speakers: ep.speakers });
   decorated.ready.then(() => {
     step(performance.now() / 1000);
     window.__playReady = true;
-    runLines(ep.intro);
+    runLines(ep.intro).then(() => ext?.introDone?.());
   });
   (function loop() { step(performance.now() / 1000); requestAnimationFrame(loop); })();
 
