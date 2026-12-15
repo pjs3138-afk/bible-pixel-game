@@ -1,5 +1,6 @@
 import { tacticsLook } from '../play/tactics.js';
-import map from '../../assets/maps/ep1-map-tactics.png';
+// map v7 (JS GPT 2026-12-15, prompt ep1-map-prompt-v7-fine.md), fitted by tools/map_fit.py --down 2
+import map from '../../assets/maps/ep1-map-v7-tactics.png';
 import eveHi from '../../assets/sprites/eve-5walk-hi.png';
 import adamHi from '../../assets/sprites/adam-5walk-hi.png';
 import serpentHi from '../../assets/sprites/serpent-2-hi.png';
