@@ -8,6 +8,9 @@
  * Genre conventions only; no frame art, fonts or pictures from any particular game.
  */
 export const MOVE = 4;
+// world units per sprite-sheet pixel (Adam: 1.3 units tall over a 55 px frame)
+const TEXEL = 1.3 / 55;
+const texel = (d, framePx) => ({ ...d, height: framePx * TEXEL });
 
 const TERRAIN = { g: '풀밭', G: '풀밭', d: '흙길', w: '물', p: '길' };
 
@@ -27,9 +30,12 @@ export function tacticsLook({ map, sheets = {}, faces = {}, zoom = 1.4, opening 
     return {
       ...ep,
       backdrop: { ...ep.backdrop, src: map, rendering: 'pixelated' },
-      view: { zoom },
-      player: sheetOf('player', ep.player),
-      npcs: ep.npcs.map((n) => sheetOf(n.id, n)),
+      // Sprites stay crisp only when one sheet pixel covers a whole number of screen pixels:
+      // give every sprite the same world size per sheet pixel (Adam's), then snap the zoom
+      // so that size lands on 3 (or 2 / 4) screen pixels for the current window.
+      view: { zoom: (pxPerUnit) => { const k = Math.max(2, Math.round(pxPerUnit * zoom * TEXEL)); return k / (TEXEL * pxPerUnit); } },
+      player: texel(sheetOf('player', ep.player), 55),
+      npcs: ep.npcs.map((n) => texel(sheetOf(n.id, n), n.id === 'serpent' ? 50 : 55)),
       speakers,
       // the opening window carries the verse, so the narration line is not repeated
       intro: opening ? ep.intro.filter((l) => 'hint' in l) : ep.intro,
@@ -50,6 +56,11 @@ function extend(api, { faces }) {
   const { THREE, scene, camera, canvas, tiles, levels: L, types: T, rows, cols, me, player, walkable, pickTile, hover } = api;
   document.body.classList.add('tactics');
   document.querySelector('.talk')?.classList.remove('follow');
+
+  // Sprites lean back to face the camera's 30-degree pitch, so a sheet pixel is as tall as it is
+  // wide on screen (upright quads squash rows to 0.87 and drop eye pixels).
+  const pitch = Math.asin(camera.position.y / camera.position.length());
+  for (const a of [player, ...Object.values(api.npcs)]) { a.quad.rotation.order = 'YXZ'; a.quad.rotation.x = -pitch; }
 
   // ---- map overlays ----------------------------------------------------------
   const center = (r, c) => tiles.center(r, c);

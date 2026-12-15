@@ -124,7 +124,9 @@ export function createEpisodePlayer(ep) {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     renderer.setSize(w, h, false);
     // Fit the whole board; leave the bottom quarter for the dialogue window.
-    const halfW = Math.max(0.85 * COLS, 0.95 * ROWS * (w / h)) / (ep.view?.zoom ?? 1);
+    const fit = Math.max(0.85 * COLS, 0.95 * ROWS * (w / h));
+    // view.zoom: a number, or fn(screen px per world unit at zoom 1) -> zoom (e.g. snap sprite texels to whole pixels)
+    const z = ep.view?.zoom, halfW = fit / (typeof z === 'function' ? z(w / (2 * fit)) : (z ?? 1));
     const halfH = halfW * (h / w);
     Object.assign(camera, { left: -halfW, right: halfW, top: halfH * 1.08, bottom: -halfH * 1.22 });
     camera.updateProjectionMatrix();
