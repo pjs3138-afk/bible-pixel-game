@@ -133,8 +133,8 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:Batang,serif}
   .tx-lbl b { color: #f2d470; font-weight: normal; }
   .tx-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
   .tx-status { left: 24px; top: 24px; width: 396px; padding: 15px 18px; display: flex; flex-wrap: wrap; gap: 0 18px; }
-  .tx-face { width: 96px; height: 96px; border: 3px solid var(--rim); box-shadow: 0 0 0 3px var(--ink); overflow: hidden; background: #2a2420; }
-  .tx-face img { width: 128px; height: 128px; margin: -8px 0 0 -16px; image-rendering: auto; display: block; }
+  .tx-face { width: 102px; height: 102px; border: 3px solid var(--rim); box-shadow: 0 0 0 3px var(--ink); overflow: hidden; background: #2a2420; }
+  .tx-face { box-sizing: border-box; } .tx-face img, .tx-tface img { width: 100%; height: 100%; object-fit: cover; margin: 0; image-rendering: auto; display: block; }
   .tx-stat { flex: 1; } .tx-stat .tx-row span:last-child { font-size: 18px; }
   .tx-name { font-size: 28px; margin-bottom: 2px; }
   .tx-bar { position: relative; height: 12px; background: #0a0b14; box-shadow: 0 0 0 3px var(--ink), inset 0 0 0 2px #2a2f44; margin: 4px 0 10px; }
@@ -151,7 +151,7 @@ html,body{margin:0;height:100%;overflow:hidden;font-family:Batang,serif}
   .tx-menu li.off { color: #6f6c78; cursor: default; } .tx-menu li.off::before { display: none; }
   .tx-turn { right: 24px; top: 24px; width: 90px; padding: 10px 15px 6px; text-align: center; }
   .tx-tface { position: relative; width: 54px; height: 54px; margin: 8px 0 9px; border: 3px solid var(--rim); box-shadow: 0 0 0 3px var(--ink); overflow: hidden; background: #2a2420; box-sizing: border-box; }
-  .tx-tface img { width: 96px; height: 96px; margin: -6px 0 0 -21px; image-rendering: auto; display: block; }
+  
   .tx-tface.now { box-shadow: 0 0 0 3px var(--ink), 0 0 0 6px #f2d470; }
   .tx-tface span { position: absolute; right: 0; bottom: 0; font-family: G9, sans-serif; font-size: 15px; background: var(--ink); color: #f2d470; padding: 0 3px; }
   .tx-tile { right: 24px; bottom: 24px; width: 300px; padding: 12px 18px; }
