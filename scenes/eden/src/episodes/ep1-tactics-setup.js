@@ -1,12 +1,9 @@
 import { tacticsLook } from '../play/tactics.js';
 import map from '../../assets/maps/ep1-map-tactics.png';
-import eve from '../../assets/sprites/eve-5walk-outline.png';
-import adam from '../../assets/sprites/adam-5walk-outline.png';
-import serpent from '../../assets/sprites/serpent-2-outline.png';
 
 globalThis.__episodeOverride = tacticsLook({
   map,
-  sheets: { player: eve, adam, serpent },
+  // sprites: the original sheets (their soft outline is deliberate; a hard black ring hid face detail)
   // portraits: the original illustrations from ep1.js (JS 2026-12-15), not pixelated
   zoom: 1.4,
   // Episode flow text (JS sketch 2026-12-15). Verse: 개역개정 창세기 3:1. Explanation and lesson need JS's review.
