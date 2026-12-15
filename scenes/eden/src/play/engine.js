@@ -192,6 +192,30 @@ export function createEpisodePlayer(ep) {
 
   // ---- UI and script runner ----------------------------------------------------
   const ui = createPlayUI(document.body);
+  // Balloons keep off the painted board: a small alpha mask of the backdrop
+  // tells how much of a screen rectangle covers the map.
+  if (backdrop) {
+    const mask = document.createElement('canvas'); mask.width = 96; mask.height = 64;
+    let alpha = null;
+    const readMask = () => {
+      const g = mask.getContext('2d', { willReadFrequently: true });
+      g.clearRect(0, 0, 96, 64); g.drawImage(backdrop, 0, 0, 96, 64);
+      alpha = g.getImageData(0, 0, 96, 64).data;
+    };
+    if (backdrop.complete) readMask(); else backdrop.addEventListener('load', readMask, { once: true });
+    ui.setAvoid((r) => {
+      if (!alpha) return 0;
+      const b = backdrop.getBoundingClientRect();
+      let hit = 0, n = 0;
+      for (let i = 0; i < 10; i++) for (let j = 0; j < 6; j++) {
+        const x = r.left + (i + 0.5) / 10 * r.width, y = r.top + (j + 0.5) / 6 * r.height;
+        const u = Math.floor((x - b.left) / b.width * 96), v = Math.floor((y - b.top) / b.height * 64);
+        n++;
+        if (u >= 0 && v >= 0 && u < 96 && v < 64 && alpha[(v * 96 + u) * 4 + 3] > 40) hit++;
+      }
+      return hit / n;
+    });
+  }
   ui.setChapter(ep.chapter.book, ep.chapter.place);
   let busy = false; // a script is running: no walking
 

@@ -7,10 +7,10 @@ const ep = process.argv[2] ?? 'ep1';
 await mkdir('dist', { recursive: true });
 await build({ entryPoints: [`src/episodes/${ep}.js`], bundle: true, format: 'iife', target: ['es2020'], outfile: `dist/${ep}-play.js`, minify: true, legalComments: 'none', loader: { '.png': 'dataurl', '.jpg': 'dataurl', '.glb': 'binary' } });
 const js = (await readFile(`dist/${ep}-play.js`, 'utf8')).replace(/<\/script/gi, '<\\/script');
-// Gowun Batang Bold (SIL OFL 1.1, assets/fonts), cut down to the characters
+// Nanum Myeongjo ExtraBold (SIL OFL 1.1, assets/fonts), cut down to the characters
 // this episode uses and embedded, so the page works offline and stays small.
 const chars = [...new Set(js + PLAY_CSS + ' 0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ.,?!:;\'"()[]-…·~▶▼')].join('');
-const font = (await subsetFont(await readFile('assets/fonts/GowunBatang-Bold.ttf'), chars, { targetFormat: 'woff2' })).toString('base64');
+const font = (await subsetFont(await readFile('assets/fonts/NanumMyeongjo-ExtraBold.ttf'), chars, { targetFormat: 'woff2' })).toString('base64');
 const page = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>에피소드 플레이</title><style>
 @font-face{font-family:Batang;src:url(data:font/woff2;base64,${font}) format('woff2');font-display:block}

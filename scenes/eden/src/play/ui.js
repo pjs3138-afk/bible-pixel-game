@@ -48,7 +48,7 @@ export function createPlayUI(root) {
   const PAUSE = { ',': 0.18, '.': 0.32, '?': 0.36, '!': 0.36, '…': 0.4, '\n': 0.3 };
   let mode = null; // 'say' | 'choose' | 'busy' | 'end'
   let full = '', times = [], start = 0, done = false, resolve = null, hot = 0, nOpts = 0, portraitFn = null;
-  let options = [], cur = null, anchorFn = null;
+  let options = [], cur = null, anchorFn = null, avoidFn = () => 0;
   const who = { top: undefined, bottom: undefined };
   const now = () => performance.now() / 1000;
   const sfx = createBlips();
@@ -70,28 +70,49 @@ export function createPlayUI(root) {
   slots.top.bal.style.clipPath = ragged(7); slots.top.bal.querySelector('.in').style.clipPath = ragged(19);
   slots.bottom.bal.style.clipPath = ragged(31); slots.bottom.bal.querySelector('.in').style.clipPath = ragged(43);
 
-  function hideSlot(k) { slots[k].n.hidden = true; who[k] = undefined; }
-  function placeTail(s) {
+  function hideSlot(k) { slots[k].n.hidden = true; slots[k].placed = false; who[k] = undefined; }
+  function placeTail(s, relayout = false) {
     if (!anchorFn || s.n.hidden) return;
     const a = anchorFn();
     if (!a) return;
-    if (talk.classList.contains('follow')) follow(s, a);
+    if (talk.classList.contains('follow')) { if (relayout || !s.placed) { follow(s, a); s.placed = true; } }
     else if (s.n.style.left) Object.assign(s.n.style, { left: '', top: '', right: '', bottom: '' });
     const r = s.bal.getBoundingClientRect();
     const x = Math.max(r.left + 40, Math.min(r.right - 60, a.x));
     s.tail.style.left = `${x - s.n.getBoundingClientRect().left}px`;
   }
 
-  // 'follow' layout: the balloon sits right by its speaker on the map, above
-  // the head (others) or below the feet (heroine), kept inside the screen.
+  // 'follow' layout: the balloon goes near its speaker, but into empty
+  // background where it hides as little of the map as possible, never over the
+  // other balloon or the speaker. The tail flips to point at the speaker.
   function follow(s, a) {
-    const top = s === slots.top, W = innerWidth, H = innerHeight;
-    const bw = s.bal.offsetWidth, bh = s.bal.offsetHeight, face = s.face.offsetWidth - 18, m = 12;
-    let x = a.x - bw * (top ? 0.62 : 0.38);
-    x = Math.max(m + (top ? 0 : face), Math.min(W - m - bw - (top ? face : 0), x));
-    let y = top ? a.y - 30 - bh : a.fy + 30;
-    y = Math.max(m + 20, Math.min(H - m - bh - 20, y));
-    Object.assign(s.n.style, { left: `${x}px`, top: `${y}px`, right: 'auto', bottom: 'auto' });
+    const top = s === slots.top, other = slots[top ? 'bottom' : 'top'];
+    const W = innerWidth, H = innerHeight, m = 12;
+    const bw = s.bal.offsetWidth, bh = s.bal.offsetHeight, face = s.face.offsetWidth - 18;
+    const oR = other.n.hidden ? null : other.n.getBoundingClientRect();
+    const hit = (r, q) => q && !(r.right < q.left || r.left > q.right || r.bottom < q.top || r.top > q.bottom);
+    let best = null;
+    for (let y = m + 24; y <= H - m - bh - 24; y += 16) {
+      for (let x = m; x <= W - m - bw; x += 24) {
+        // whole block incl. portrait (portrait right for others, left for her)
+        const r = { left: top ? x : x - face, right: top ? x + bw + face : x + bw, top: y - 30, bottom: y + bh + 34 };
+        if (r.left < m || r.right > W - m) continue;
+        if (hit(r, oR)) continue;
+        const above = y + bh < a.y; // balloon above the head -> tail down
+        const below = y > a.fy;     // below the feet -> tail up
+        if (!above && !below) continue;
+        const ty = above ? y + bh + 26 : y - 26; // tail tip
+        const tx = Math.max(x + 40, Math.min(x + bw - 60, a.x));
+        const dist = Math.hypot(tx - a.x, ty - (above ? a.y : a.fy));
+        const cover = avoidFn({ left: r.left, top: r.top, width: r.right - r.left, height: r.bottom - r.top });
+        const score = cover * 900 + dist * 0.8 + (above === top ? 0 : 40);
+        if (!best || score < best.score) best = { score, x, y, above };
+      }
+    }
+    if (!best) return;
+    Object.assign(s.n.style, { left: `${best.x}px`, top: `${best.y}px`, right: 'auto', bottom: 'auto' });
+    s.n.classList.toggle('tail-up', !best.above);
+    s.n.classList.toggle('tail-down', best.above);
   }
 
   // side: 'top' | 'bottom'; no name = narration band
@@ -116,7 +137,7 @@ export function createPlayUI(root) {
     cur = s;
     portraitFn = onPortrait;
     onPortrait?.();
-    placeTail(s);
+    placeTail(s, true);
   }
   function finish(value) { const r = resolve; resolve = null; mode = null; r?.(value); }
   function advance() {
@@ -165,7 +186,7 @@ export function createPlayUI(root) {
     }
     if (e.key === 'Enter' || e.key === ' ') { advance(); e.preventDefault(); }
   });
-  window.addEventListener('resize', () => cur && cur !== narr && placeTail(cur));
+  window.addEventListener('resize', () => cur && cur !== narr && placeTail(cur, true));
 
   return {
     el,
@@ -220,6 +241,8 @@ export function createPlayUI(root) {
       }, 170);
     },
     toggleSound() { return sfx.toggle(); },
+    /** fn(rect) -> 0..1, how much of that screen rectangle covers the map */
+    setAvoid(fn) { avoidFn = fn; },
     tick(t) {
       if (mode === 'say') {
         const e = now() - start;
@@ -282,11 +305,11 @@ export const PLAY_CSS = `
 
   /* ---- speech balloons ---- */
   .talk { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
-  .bal-slot { position: absolute; width: min(62vw, 640px); pointer-events: auto; cursor: pointer; }
+  .bal-slot { position: absolute; width: min(46vw, 566px); pointer-events: auto; cursor: pointer; }
   .bal-slot.top { right: calc(24px + 150px); top: 26px; }
   .bal-slot.bottom { left: calc(24px + 150px); bottom: 26px; }
   .bal-slot.dim .bal, .bal-slot.dim .tail { filter: brightness(0.82); }
-  .bal { background: #2a2521; padding: 3px; }
+  .bal { background: #2a2521; padding: 3px; width: min(46vw, 560px); }
   .bal .in { min-height: 92px; padding: 18px 30px 12px; box-sizing: border-box; color: #2b2620;
     background:
       radial-gradient(circle at 20% 30%, rgba(255,255,255,0.35), transparent 45%),
@@ -312,8 +335,9 @@ export const PLAY_CSS = `
   .tail, .tail i { clip-path: polygon(0 0, 100% 0, 30% 100%); }
   .tail { background: #2a2521; }
   .tail i { position: absolute; left: 4px; top: 0; width: 18px; height: 22px; background: #d8d4cb; }
-  .bal-slot.top .tail { top: calc(100% - 4px); }
-  .bal-slot.bottom .tail { bottom: calc(100% - 4px); transform: scaleY(-1); }
+  .bal-slot.top .tail, .bal-slot.tail-down .tail { top: calc(100% - 4px); bottom: auto; transform: none; }
+  .bal-slot.bottom .tail, .bal-slot.tail-up .tail { top: auto; bottom: calc(100% - 4px); transform: scaleY(-1); }
+  .bal-slot.tail-down .tail { top: calc(100% - 4px); bottom: auto; transform: none; }
   /* portrait overlaps the balloon corner; name small beside it */
   .face { position: absolute; width: 168px; height: 168px; }
   .bal-slot.top .face { right: -150px; top: -14px; }
