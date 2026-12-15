@@ -5,7 +5,6 @@ Makes, next to the originals (nothing is overwritten):
                                        upper left (left walls mid, right walls in a cool shadow),
                                        1/3 resolution chunky pixels, limited palette
   assets/sprites/*-outline.png         walk sheets with a 1px dark outline per frame
-  assets/portraits/*-px.png            64px pixel portraits (shown x2-x3, pixelated)
 
 Face masks (tools/tactics-masks/face-*.png) are the hidden 3D blocks of ep1 rendered from the
 play camera at 1536x1024 with one light per face direction, so they line up with the painted map.
@@ -90,6 +89,4 @@ if __name__ == '__main__':
     outline_sheet('assets/sprites/eve-5walk.png', 'assets/sprites/eve-5walk-outline.png', 5, 3)
     outline_sheet('assets/sprites/adam-5walk.png', 'assets/sprites/adam-5walk-outline.png', 5, 3)
     outline_sheet('assets/sprites/serpent-2.png', 'assets/sprites/serpent-2-outline.png', 2, 1)
-    for n in ('adam', 'eve', 'serpent'):
-        pixel_portrait(f'assets/portraits/{n}.jpg', f'assets/portraits/{n}-px.png')
     print('ok')

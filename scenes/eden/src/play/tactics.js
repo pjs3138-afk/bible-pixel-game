@@ -3,7 +3,7 @@
  * Same episode data and engine; this module only restyles and adds:
  *  - painted map regraded (light from the upper left, chunky pixels), shown pixelated, camera 1.4x closer
  *  - faint tile grid, blue move range (MOVE tiles), gold tile cursor, bobbing marker over the heroine
- *  - navy windows with a light rim: unit status, command menu, turn order, tile info,
+ *  - navy windows (portraits: the original illustrations) with a light rim: unit status, command menu, turn order, tile info,
  *    and a bottom dialogue window with a framed portrait and a name tab
  * Genre conventions only; no frame art, fonts or pictures from any particular game.
  */
@@ -12,7 +12,13 @@ export const MOVE = 4;
 const TERRAIN = { g: '풀밭', G: '풀밭', d: '흙길', w: '물', p: '길' };
 
 /** Returns an episode override: globalThis.__episodeOverride = tacticsLook({...}). */
-export function tacticsLook({ map, sheets = {}, faces = {}, zoom = 1.4 }) {
+/**
+ * Episode flow (JS sketch, 2026-12-15):
+ *  1. opening: a title window over the darkened map with the chapter, the verse and a short situation note
+ *  2. closing it plays a short "stage start" banner, then the heroine can be moved
+ *  3. after the event: a result window with a short explanation and a lesson (replaces the end card)
+ */
+export function tacticsLook({ map, sheets = {}, faces = {}, zoom = 1.4, opening = null, lesson = null }) {
   return (ep) => {
     const sheetOf = (id, d) => (sheets[id] ? { ...d, sheet: sheets[id] } : d);
     const speakers = Object.fromEntries(Object.entries(ep.speakers).map(([k, v]) => [k, faces[k] ? { ...v, img: faces[k] } : v]));
@@ -25,9 +31,12 @@ export function tacticsLook({ map, sheets = {}, faces = {}, zoom = 1.4 }) {
       player: sheetOf('player', ep.player),
       npcs: ep.npcs.map((n) => sheetOf(n.id, n)),
       speakers,
+      // the opening window carries the verse, so the narration line is not repeated
+      intro: opening ? ep.intro.filter((l) => 'hint' in l) : ep.intro,
       canWalk: (from, to) => dist.has(k(...to)) && dist.get(k(...to)) <= MOVE,
       extend: (api) => {
         const x = extend(api, { faces, speakers });
+        flow(api, { opening, lesson, chapter: ep.chapter });
         return {
           frame: (t) => { dist = x.frame(t) ?? dist; },
           introDone: () => api.ui.hideDialogue(), // map phase: windows instead of the narration band
@@ -145,7 +154,7 @@ function extend(api, { faces }) {
   return {
     frame(t) {
       const busy = api.isBusy();
-      const talking = api.inScript() || !!document.querySelector('.talk:not([hidden]) .bal-slot:not([hidden]), .talk:not([hidden]) .narr:not([hidden])');
+      const talking = document.body.classList.contains('tx-ended') || api.inScript() || !!document.querySelector('.talk:not([hidden]) .bal-slot:not([hidden]), .talk:not([hidden]) .narr:not([hidden])');
       document.body.classList.toggle('talking', talking);
       const key = `${me.tile[0]},${me.tile[1]}`;
       if (key !== lastKey && !me.moving) { dist = distances(me.tile); lastKey = key; showTile(hoverTile); }
@@ -168,6 +177,64 @@ function extend(api, { faces }) {
   };
 }
 
+const esc = (t) => String(t ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+
+function flow(api, { opening, lesson, chapter }) {
+  const body = document.body;
+  // 3. result window instead of the end card; count wrong answers on the way
+  let tries = 0, wrong = 0;
+  const choose = api.ui.choose.bind(api.ui);
+  api.ui.choose = async (o) => {
+    const i = await choose(o);
+    tries++; if (!o.options[i]?.correct) wrong++;
+    return i;
+  };
+  if (lesson) {
+    api.ui.endCard = () => {
+      api.ui.hideDialogue();
+      const result = wrong === 0 ? lesson.resultFirst : lesson.resultRetry.replace('{n}', wrong + 1);
+      body.insertAdjacentHTML('beforeend', `
+        <div class="tx-veil tx-lesson-veil"><div class="tx-win tx-pop tx-lesson">
+          <div class="tx-kicker">${esc(lesson.kicker)}</div>
+          <div class="tx-title">${esc(lesson.title)}</div>
+          <div class="tx-sec"><span class="tx-tag">결과</span><p>${esc(result)}</p></div>
+          <div class="tx-sec"><span class="tx-tag">해설</span><p>${esc(lesson.explain)}</p></div>
+          <div class="tx-sec"><span class="tx-tag gold">교훈</span><p class="tx-moral">${esc(lesson.moral)}</p></div>
+          ${lesson.verse ? `<blockquote>${esc(lesson.verse)}<cite>${esc(lesson.verseRef)}</cite></blockquote>` : ''}
+          <div class="tx-btns"><button class="tx-btn" data-act="again">처음부터 다시</button>${lesson.next ? `<span class="tx-lbl">다음: ${esc(lesson.next)}</span>` : ''}</div>
+        </div></div>`);
+      body.classList.add('tx-ended');
+      document.querySelector('.tx-lesson [data-act=again]').addEventListener('click', () => location.reload());
+      return new Promise(() => {});
+    };
+  }
+  // 1 + 2. opening window, then the stage-start banner
+  if (!opening) return;
+  body.classList.add('tx-opening');
+  body.insertAdjacentHTML('beforeend', `
+    <div class="tx-veil tx-open-veil"><div class="tx-win tx-pop tx-open">
+      <div class="tx-kicker">${esc(chapter.book)} · ${esc(chapter.place)}</div>
+      <div class="tx-title">${esc(opening.title)}</div>
+      <blockquote>${esc(opening.verse)}<cite>${esc(opening.verseRef)}</cite></blockquote>
+      <p class="tx-situ">${esc(opening.situation)}</p>
+      <div class="tx-btns"><button class="tx-btn" data-act="start">시작하기</button><span class="tx-lbl">클릭 · Enter</span></div>
+    </div></div>
+    <div class="tx-stage" hidden><div class="tx-band"><span class="tx-s1">${esc(opening.stage ?? 'STAGE START')}</span><span class="tx-s2">${esc(opening.goal ?? '')}</span></div></div>`);
+  const veil = document.querySelector('.tx-open-veil'), stage = document.querySelector('.tx-stage');
+  let started = false;
+  const start = () => {
+    if (started) return; started = true;
+    window.removeEventListener('keydown', onKey, true);
+    veil.classList.add('tx-out');
+    setTimeout(() => { veil.remove(); stage.hidden = false; body.classList.add('tx-starting'); }, 260);
+    setTimeout(() => { stage.classList.add('tx-out'); body.classList.remove('tx-opening'); }, 260 + 1500);
+    setTimeout(() => { stage.remove(); body.classList.remove('tx-starting'); }, 260 + 1500 + 300);
+  };
+  const onKey = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); start(); } };
+  window.addEventListener('keydown', onKey, true);
+  veil.addEventListener('click', start);
+}
+
 export const TACTICS_CSS = `
   html, body { background: radial-gradient(ellipse at 50% 38%, #2e3446 0%, #1a1e2c 55%, #0c0d14 100%) !important; }
   body.tactics { --rim: #d8c690; --ink: #08080e; --navy: linear-gradient(180deg, rgba(30,38,78,.93), rgba(12,15,38,.95)); }
@@ -186,7 +253,7 @@ export const TACTICS_CSS = `
   .tx-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
   .tx-status { left: 24px; top: 24px; width: 396px; padding: 15px 18px; display: flex; flex-wrap: wrap; gap: 0 18px; }
   .tx-face { width: 96px; height: 96px; border: 3px solid var(--rim); box-shadow: 0 0 0 3px var(--ink); overflow: hidden; background: #2a2420; }
-  .tx-face img { width: 128px; height: 128px; margin: -8px 0 0 -16px; image-rendering: pixelated; display: block; }
+  .tx-face img { width: 128px; height: 128px; margin: -8px 0 0 -16px; image-rendering: auto; display: block; }
   .tx-stat { flex: 1; } .tx-stat .tx-row span:last-child { font-size: 18px; }
   .tx-name { font-size: 28px; margin-bottom: 2px; }
   .tx-bar { position: relative; height: 12px; background: #0a0b14; box-shadow: 0 0 0 3px var(--ink), inset 0 0 0 2px #2a2f44; margin: 4px 0 10px; }
@@ -203,7 +270,7 @@ export const TACTICS_CSS = `
   .tx-menu li.off { color: #6f6c78; cursor: default; } .tx-menu li.off::before { display: none; }
   .tx-turn { right: 24px; top: 24px; width: 90px; padding: 10px 15px 6px; text-align: center; }
   .tx-tface { position: relative; width: 54px; height: 54px; margin: 8px 0 9px; border: 3px solid var(--rim); box-shadow: 0 0 0 3px var(--ink); overflow: hidden; background: #2a2420; box-sizing: border-box; }
-  .tx-tface img { width: 96px; height: 96px; margin: -6px 0 0 -21px; image-rendering: pixelated; display: block; }
+  .tx-tface img { width: 96px; height: 96px; margin: -6px 0 0 -21px; image-rendering: auto; display: block; }
   .tx-tface.now { box-shadow: 0 0 0 3px var(--ink), 0 0 0 6px #f2d470; }
   .tx-tface span { position: absolute; right: 0; bottom: 0; font-family: G9, sans-serif; font-size: 15px; background: var(--ink); color: #f2d470; padding: 0 3px; }
   .tx-tile { right: 24px; bottom: 24px; width: 300px; padding: 12px 18px; }
@@ -234,7 +301,8 @@ export const TACTICS_CSS = `
   body.tactics .tail { display: none; }
   body.tactics .face { left: 24px !important; right: auto !important; top: 21px !important; bottom: auto !important; width: 192px; height: 192px;
     border: 3px solid var(--rim); box-shadow: 0 0 0 3px var(--ink); background: #2a2420; overflow: hidden; box-sizing: border-box; }
-  body.tactics .face .pimg, body.tactics .face canvas { clip-path: none; filter: none; image-rendering: pixelated; }
+  body.tactics .face .pimg { clip-path: none; filter: none; image-rendering: auto; }
+  body.tactics .face canvas { clip-path: none; filter: none; }
   body.tactics .bal-slot .name { left: 252px !important; right: auto !important; top: -30px !important; bottom: auto !important; width: auto;
     padding: 3px 18px; font-family: G11, sans-serif; font-size: 22px; color: #f2d470; text-shadow: none; letter-spacing: 0;
     background: var(--navy); border: 3px solid var(--rim); box-shadow: 0 0 0 3px var(--ink); }
@@ -247,5 +315,39 @@ export const TACTICS_CSS = `
   body.tactics .narr .line { font-size: 24px; }
   body.tactics .narr .foot { font-family: G9, sans-serif; font-size: 16px; color: #b9b08f; }
   body.tactics .endcard { position: fixed; padding: 24px 40px; }
+
+  /* ---- episode flow: opening window, stage banner, result window ---- */
+  .tx-veil { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(6,8,16,.5); cursor: pointer; }
+  .tx-lesson-veil { cursor: default; background: rgba(6,8,16,.6); }
+  .tx-veil.tx-out { animation: fadeout .26s steps(3) both; }
+  .tx-win.tx-pop { position: relative; animation: txpop .22s steps(4) both; padding: 26px 40px 22px; font-family: G11, sans-serif; }
+  .tx-open { width: min(780px, 90vw); }
+  .tx-lesson { width: min(860px, 92vw); max-height: 92vh; overflow: auto; }
+  .tx-kicker { font-family: G9, sans-serif; font-size: 18px; color: #b9b08f; letter-spacing: 2px; }
+  .tx-title { font-family: Batang, serif; font-size: 34px; color: #f2d470; margin: 6px 0 16px; }
+  .tx-pop blockquote { margin: 0 0 16px; padding: 14px 20px; background: rgba(0,0,0,.25); border-left: 6px solid #d8c690;
+    font-family: Batang, serif; font-size: 22px; line-height: 1.75; color: #f3ecd6; word-break: keep-all; }
+  .tx-pop cite { display: block; margin-top: 6px; font-style: normal; font-family: G9, sans-serif; font-size: 16px; color: #b9b08f; text-align: right; }
+  .tx-situ, .tx-sec p { margin: 0; font-family: Batang, serif; font-size: 19px; line-height: 1.75; color: #e6dfc8; word-break: keep-all; }
+  .tx-sec { display: flex; gap: 16px; align-items: baseline; margin-bottom: 12px; }
+  .tx-tag { flex: none; font-family: G9, sans-serif; font-size: 16px; padding: 2px 10px; border: 2px solid #8f8a74; color: #d9d2b8; }
+  .tx-tag.gold { border-color: #f2d470; color: #f2d470; }
+  .tx-moral { color: #fff3c4 !important; }
+  .tx-btns { display: flex; align-items: center; gap: 18px; margin-top: 18px; }
+  .tx-btn { font-family: G11, sans-serif; font-size: 22px; color: #1a1408; background: #f2d470; border: 3px solid #08080e; box-shadow: 0 0 0 3px #d8c690, 4px 4px 0 3px rgba(0,0,0,.4);
+    padding: 6px 22px; cursor: pointer; }
+  .tx-btn:hover { background: #ffe58c; }
+  body.tx-opening .tx-map, body.tx-opening .hud, body.tx-ended .tx-map, body.tx-ended .hud { visibility: hidden; }
+  body.tx-opening .backdrop, body.tx-opening #stage { filter: brightness(.55) saturate(.8); }
+  body .backdrop, body #stage { transition: filter .5s steps(5); }
+  .tx-stage { position: fixed; inset: 0; z-index: 19; display: flex; align-items: center; justify-content: center; pointer-events: all; }
+  .tx-stage[hidden] { display: none; }
+  .tx-stage.tx-out { animation: fadeout .3s steps(3) both; }
+  .tx-band { width: 100%; padding: 18px 0 16px; text-align: center; background: linear-gradient(90deg, transparent, rgba(12,15,38,.92) 18%, rgba(12,15,38,.92) 82%, transparent);
+    border-top: 3px solid #d8c690; border-bottom: 3px solid #d8c690; animation: txband .5s steps(5) both; }
+  .tx-s1 { display: block; font-family: G11, sans-serif; font-size: 44px; letter-spacing: 8px; color: #f2d470; text-shadow: 3px 3px 0 #08080e; animation: txslide .6s steps(6) both .1s; }
+  .tx-s2 { display: block; margin-top: 6px; font-family: G9, sans-serif; font-size: 18px; color: #e6dfc8; animation: txslide .6s steps(6) both .25s; }
+  @keyframes txband { from { transform: scaleY(0); } to { transform: none; } }
+  @keyframes txslide { from { transform: translateX(-80px); opacity: 0; } to { transform: none; opacity: 1; } }
   body.tactics .endcard .t { color: #f2d470; }
 `;
