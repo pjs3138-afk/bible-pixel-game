@@ -11,8 +11,12 @@ from build_fonts import font_css
 
 root = pathlib.Path(__file__).resolve().parent.parent
 ep, out, title = sys.argv[1], sys.argv[2], sys.argv[3]
-epdir = root / "episodes" / ep
-src = (epdir / "episode.js").read_text(encoding="utf-8")
+# "folder" uses episode.js; "folder/name" uses name.js. A common.js beside it is prepended.
+folder, _, name = ep.partition("/")
+epdir = root / "episodes" / folder
+src = (epdir / f"{name or 'episode'}.js").read_text(encoding="utf-8")
+if (epdir / "common.js").exists():
+    src = src.replace("// OVERRIDE", "// OVERRIDE\n" + (epdir / "common.js").read_text(encoding="utf-8"), 1)
 override, episode = src.split("// EPISODE", 1)
 override = override.replace("// OVERRIDE", "", 1)
 

@@ -12,7 +12,7 @@ PATCHES = [
     # expose internals for episode hooks (acts, unblocking tiles, sinking)
     ("let F={tile:[...s.player.start],path:[],seg:0,moving:!1,onArrive:null};",
      "let F={tile:[...s.player.start],path:[],seg:0,moving:!1,onArrive:null};"
-     "s.__h={THREE:qi,scene:x,tiles:p,player:Y,npcs:C,me:F,blocked:b,key:_,renderer:l,get camera(){return V},put:y,at:w,walkTo:(...a)=>Yt(...a),cfg:s};"),
+     "s.__h={THREE:qi,scene:x,tiles:p,player:Y,npcs:C,me:F,blocked:b,key:_,renderer:l,get camera(){return V},put:y,at:w,walkTo:(...a)=>Yt(...a),trigger:Z=>q(Z),cfg:s};"),
     # script actions: {act:"name", ...}
     ('if("hint"in A){ot.setHint(A.hint);continue}',
      'if("hint"in A){ot.setHint(A.hint);continue}if(A.act){await s.onAct?.(A,s.__h);continue}'),
@@ -49,6 +49,13 @@ PATCHES = [
     # demo menu: a "back to list" button on the lesson window when the page sets __menuHref
     ('data-act="again">\\uCC98\\uC74C\\uBD80\\uD130 \\uB2E4\\uC2DC</button>',
      'data-act="again">\\uCC98\\uC74C\\uBD80\\uD130 \\uB2E4\\uC2DC</button>${globalThis.__menuHref?`<a class="tx-btn" href="${globalThis.__menuHref}" style="margin-left:10px;text-decoration:none;display:inline-block">\\uBAA9\\uB85D\\uC73C\\uB85C</a>`:""}'),
+    # NPCs can play their walk cycle while a script moves them (npc.anim = true)
+    ("for(let P of Object.values(C))P.update(V);",
+     "for(let P of Object.values(C))P.update(V,P.anim?{moving:!0,phase:L*12}:void 0);"),
+    # cutscene (body.cutscene): no movement range, cursor or spot arrow
+    ('B=document.body.classList.contains("tx-ended")||s.inScript()',
+     'B=document.body.classList.contains("tx-ended")||document.body.classList.contains("cutscene")||s.inScript()'),
+    ("if(nt.visible=!!H&&!_t,H)", 'if(nt.visible=!!H&&!_t&&!document.body.classList.contains("cutscene"),H)'),
     # page title
     ("<title>에피소드 플레이 (택틱스)</title>", "<title>@@TITLE@@</title>"),
 ]

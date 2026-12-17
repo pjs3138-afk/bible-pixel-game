@@ -12,12 +12,13 @@ EPISODES = [
     # file, folder, page title, book, scene title, line, art status
     ("ep1.html", "ep1-eden", "에덴동산 · 뱀의 질문", "창세기 3:1-4", "뱀의 질문",
      "하와가 동산 중앙의 나무 곁에서 뱀의 질문을 받아요.", ""),
-    ("ep2.html", "ep2-samson", "소렉 골짜기 · 힘의 비밀", "사사기 16:4-20", "힘의 비밀",
-     "들릴라가 날마다 조르자 삼손이 비밀을 털어놓아요.", "임시 그림"),
+    ("ep2-1.html", "ep2-samson/act1", "삼손 1막 · 레히의 턱뼈", "사사기 15-16장", "삼손, 힘의 근원",
+     "1막 턱뼈(관람) · 2막 들릴라(관람) · 3막 다곤 신전(플레이). 강했다가 무너지고, 기도로 돌아오는 삼손을 수호자가 되어 지켜봐요.", "임시 그림"),
     ("ep3.html", "ep3-sea", "갈릴리 바다 · 물 위로 오라", "마태복음 14:22-33", "물 위로 오라",
      "베드로가 물 위를 걸어 예수님께 가다가 바람을 보고 무서워해요.", "임시 그림"),
 ]
-for f, ep, title, *_ in EPISODES:
+EXTRA = [("ep2-2.html", "ep2-samson/act2", "삼손 2막 · 들릴라의 집"), ("ep2-3.html", "ep2-samson/act3", "삼손 3막 · 다곤의 신전")]
+for f, ep, title, *_ in EPISODES + [(a, b, c) for a, b, c in EXTRA]:
     subprocess.run([sys.executable, str(root / "tools" / "build.py"), ep, str(out / f), title], check=True)
     html = (out / f).read_text(encoding="utf-8")
     (out / f).write_text(html.replace("<style>", '<script>globalThis.__menuHref="index.html"</script><style>', 1), encoding="utf-8")
